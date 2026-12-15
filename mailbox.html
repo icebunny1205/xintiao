@@ -530,6 +530,7 @@
   }
 
   function closeEnvelope() {
+    closeShare(false);
     envMask.hidden = true;
     resetEnvelopeState();
     document.body.style.overflow = "";
@@ -620,6 +621,7 @@
   /* Esc：先退确认框，再收起整层 */
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || envMask.hidden) { return; }
+    if (shareMask.style.display !== "none") { closeShare(true); return; }
     if (!recycleConfirm.hidden) { cancelRecycle(); return; }
     if (!envConfirm.hidden) {
       envConfirm.hidden = true;
@@ -648,6 +650,88 @@
   /* 从写信页后退回来时，信可能刚存进去：重新画一遍 */
   window.addEventListener("pageshow", function (e) {
     if (e.persisted) { renderList(); }
+  });
+
+  /* ---------- 方案A 分享：点「分享这封信」，把当前这封压进链接 ----------
+     只调 Share 的公开方法；不碰 localStorage，也不改拆信层的任何状态 */
+  var shareMask = document.getElementById("share-mask");
+  var shareUrl = document.getElementById("share-url");
+  var shareWarn = document.getElementById("share-warn");
+  var shareClose = document.getElementById("share-close");
+  var shareCopy = document.getElementById("share-copy");
+  var shareCopyText = document.getElementById("share-copy-text");
+  var shareToast = document.getElementById("share-toast");
+  var shareBtn = document.getElementById("env-share-btn");
+  var shareToastTimer = null;
+  var SHARE_WARN_LONG = "链接较长，微信/短信可能发不全，建议改用「复制正文」。";
+  var SHARE_WARN_LOCAL = "现在生成不了链接：请用线上网址（或 localhost）打开信箱，直接双击 html 文件不行。";
+
+  function showShareToast(msg) {
+    shareToast.textContent = msg;
+    shareToast.hidden = false;
+    if (shareToastTimer) { clearTimeout(shareToastTimer); }
+    shareToastTimer = setTimeout(function () {
+      shareToast.hidden = true;
+      shareToastTimer = null;
+    }, 2600);
+  }
+
+  function openShare() {
+    if (!current) { return; }
+    var url = (window.Share && typeof Share.buildShareUrl === "function")
+      ? Share.buildShareUrl(current.letter, location.href)
+      : "";
+    shareUrl.value = url;
+    shareToast.hidden = true;
+    if (!url) {
+      shareWarn.textContent = SHARE_WARN_LOCAL;
+      shareWarn.hidden = false;
+      shareCopy.disabled = true;
+    } else if (url.length > Share.LIMITS.maxUrl) {
+      shareWarn.textContent = SHARE_WARN_LONG + "（当前 " + url.length + " 字符）";
+      shareWarn.hidden = false;
+      shareCopy.disabled = false;
+    } else {
+      shareWarn.hidden = true;
+      shareCopy.disabled = false;
+    }
+    shareMask.style.display = "flex";
+    if (url) { shareCopy.focus(); } else { shareClose.focus(); }
+  }
+
+  function closeShare(restoreFocus) {
+    if (!shareMask || shareMask.style.display === "none") { return; }
+    shareMask.style.display = "none";
+    shareToast.hidden = true;
+    if (shareToastTimer) { clearTimeout(shareToastTimer); shareToastTimer = null; }
+    if (restoreFocus !== false && !envMask.hidden) { shareBtn.focus(); }
+  }
+
+  shareBtn.addEventListener("click", function (e) {
+    e.stopPropagation();        /* 别让点击冒到信封/遮罩上 */
+    openShare();
+  });
+
+  shareUrl.addEventListener("focus", function () { shareUrl.select(); });
+
+  shareCopy.addEventListener("click", function () {
+    if (!shareUrl.value) { return; }
+    Share.copy(shareUrl.value, function (ok) {
+      showShareToast(ok ? "链接已复制。别发到公开群里。" : "没复制上，请手动选中上面的链接复制。");
+    });
+  });
+
+  shareCopyText.addEventListener("click", function () {
+    if (!current) { return; }
+    Share.copy(current.letter.text || "", function (ok) {
+      showShareToast(ok ? "正文已复制，可以直接粘贴发给对方。" : "没复制上，请换个浏览器再试。");
+    });
+  });
+
+  shareClose.addEventListener("click", function () { closeShare(true); });
+
+  shareMask.addEventListener("click", function (e) {
+    if (e.target === shareMask) { closeShare(true); }
   });
 
   renderList();
