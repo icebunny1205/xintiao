@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>信箱 · 信条</title>
+<!-- A-13：先把像素字体拉下来，首屏标题不先从宋体跳一下 -->
+<link rel="preload" href="fonts/ark-12px-zh.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* ---------- 方案A 分享：只属于本页的几条样式，不动 B 的 style.css ---------- */
+  .env-share-row { display: none; margin-top: 16px; }
+  .env-mask.is-open .env-share-row { display: flex; }
+  .env-share-btn {
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.6;
+    padding: 4px 12px;
+    color: #CA3064;
+    background: #FEF0F4;
+    border: 4px solid #CA3064;
+    border-radius: 0;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color var(--dur-fast) steps(2, end),
+                color var(--dur-fast) steps(2, end);
+  }
+  .env-share-btn:hover { color: #FEF0F4; background: #CA3064; }
+  .env-share-btn:focus-visible { outline: 4px solid #9E2148; outline-offset: 4px; }
+  .env-share-btn:disabled { opacity: .55; cursor: default; }
+
+  .share-note { margin: 0 0 12px; font-size: 12px; line-height: 1.8; color: #AB5870; }
+  #share-mask .panel { width: min(560px, 100%); }
+  #share-url {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 12px;
+    padding: 8px 10px;
+    font: inherit;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--paper);
+    border: 4px solid var(--line);
+    border-radius: var(--radius);
+    outline: none;
+  }
+  #share-url:focus { border-color: var(--accent); }
+  #share-warn { color: #CA3064; }
+  #share-warn[hidden] { display: none; }
+  #share-toast { margin: 0; font-size: 12px; line-height: 1.8; color: #AB5870; }
+  #share-toast[hidden] { display: none; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a class="nav-link" href="home.html">门厅</a>
+  <a class="nav-link is-current" href="mailbox.html">信箱</a>
+</nav>
+
+<main class="mailbox-wrap">
+  <div class="mb-head">
+    <div class="mb-head-left">
+      <h1 class="mailbox-title">我的信箱</h1>
+      <p class="mailbox-sub">信只存在这台电脑的浏览器里，我们看不到</p>
+    </div>
+    <span class="mb-count" id="mail-count">共 0 封</span>
+  </div>
+
+  <p class="mb-tip" id="mb-tip" hidden>点任意一张卡，就会浮出信封</p>
+
+  <!-- 空状态：说清是什么，也给出下一步 -->
+  <div id="empty-tip" class="mailbox-empty" hidden>
+    <div class="empty-icon" aria-hidden="true"></div>
+    <p class="empty-title">信箱是空的</p>
+    <p class="empty-note">有些话，还没写。<br>要不要现在写一封？</p>
+    <a class="btn-primary" href="write.html">去写第一封</a>
+    <p class="empty-foot">信封会在这里等你回来</p>
+  </div>
+
+  <div id="letter-list"></div>
+</main>
+
+<!-- 拆信层：点任意卡片浮出信封（封着 / 提前拆确认 / 回收确认 / 信纸拆开） -->
+<div id="env-mask" class="env-mask" hidden>
+  <!-- 拆开时飘下来的像素爱心（12/15d 加，画布不吃点击） -->
+  <canvas id="env-hearts" class="env-hearts" aria-hidden="true"></canvas>
+  <div class="env-stage" id="env-stage">
+    <div class="env is-locked" id="env" role="button" tabindex="0" aria-label="信封">
+      <div class="env-fold"></div>
+      <div class="env-flap"></div>
+      <div class="env-seal"></div>
+      <div class="env-stamp"></div>
+      <div class="env-post"><b id="env-year"></b><i></i><b id="env-md"></b></div>
+      <div class="env-face">
+        <span class="env-to" id="env-to"></span>
+        <span class="env-when" id="env-when"></span>
+      </div>
+    </div>
+
+    <p class="env-hint" id="env-hint"></p>
+
+    <div class="env-actions" id="env-actions">
+      <button class="btn-plain" type="button" id="env-cancel">先不拆</button>
+      <button class="btn-primary" type="button" id="env-open-now">现在拆开</button>
+    </div>
+
+    <!-- 提前拆的二次确认（未到期才出现） -->
+    <div class="env-confirm" id="env-confirm" hidden>
+      <h3>真的现在就拆吗？</h3>
+      <p class="env-warn">还没到日子。提前拆开的信不会记成「已拆」，<br>回到信箱还是封着的样子。</p>
+      <div class="env-confirm-actions">
+        <button class="btn-plain" type="button" id="env-confirm-cancel">先留着</button>
+        <button class="btn-primary" type="button" id="env-confirm-ok">确定拆开</button>
+      </div>
+    </div>
+
+    <!-- 回收确认（从拆信层进入） -->
+    <div class="env-confirm" id="recycle-confirm" hidden>
+      <h3>确定回收这封信？</h3>
+      <p class="env-warn">回收之后这封信就没了，找不回来。</p>
+      <div class="env-confirm-actions">
+        <button class="btn-plain" type="button" id="recycle-cancel">先留着</button>
+        <button class="btn-primary" type="button" id="recycle-ok">回收</button>
+      </div>
+    </div>
+
+    <button class="env-recycle" type="button" id="env-recycle">回收这封信</button>
+
+    <!-- 信纸（拆开态）：最浅一档粉，从深信封里浮上来 -->
+    <div class="env-paper-wrap" id="env-paper-wrap">
+      <article class="env-paper">
+        <p class="env-letter-to" id="env-letter-to"></p>
+        <div class="env-letter-body" id="env-letter-body"></div>
+        <p class="env-letter-sign"><span id="env-letter-sign"></span><span id="env-letter-date"></span></p>
+
+        <!-- 方案A：拆开后才能分享（信纸里，跟落款同一列） -->
+        <div class="env-share-row" id="env-share-row">
+          <button class="env-share-btn" type="button" id="env-share-btn">分享这封信</button>
+        </div>
+      </article>
+    </div>
+
+    <p class="env-letter-hint">点空白处 或 按 Esc 收回</p>
+  </div>
+</div>
+
+<!-- 分享面板：点信纸里的「分享这封信」才出现（z-index 压在拆信层 300 上面） -->
+<div id="share-mask" class="panel-mask" style="display: none; z-index: 400;">
+  <div class="panel">
+    <h2>分享这封信</h2>
+    <p class="share-note">对方点开链接就能看到这封信。链接不要发到公开群里。</p>
+    <input type="text" id="share-url" readonly>
+    <p id="share-warn" class="share-note" hidden>链接较长，微信/短信可能发不全，建议改用「复制正文」。</p>
+    <div class="panel-actions">
+      <button id="share-close" class="btn-plain" type="button">关闭</button>
+      <button id="share-copy-text" class="btn-plain" type="button">复制正文</button>
+      <button id="share-copy" class="btn-primary" type="button">复制链接</button>
+    </div>
+    <p id="share-toast" hidden></p>
+  </div>
+</div>
+
+<script src="store.js"></script>
+<script src="lib/lz-string.min.js"></script>
+<script src="share.js"></script>
+<script>
+(function () {
+  var listEl = document.getElementById("letter-list");
+  var emptyTip = document.getElementById("empty-tip");
+  var countEl = document.getElementById("mail-count");
+  var mbTip = document.getElementById("mb-tip");
+
+  /* ---------- 卡片底色：整摞从浅到深的粉 ----------
+     色值严格取自粉 9 档色卡，只用其中最浅的 4 档：
+     #FEF0F4 起，到 #EFA0B8 停。
+     再往下（#E97FA5 及更深）12px 的粉字压上去读不出来。
+     用插值而不是写死档位，不管几封都能均匀铺开。
+     ★ 删掉一封信之后会重跑一遍（renderList），剩下重新从浅排到深。 */
+  var CARD_LIGHT = [254, 240, 244];   /* #FEF0F4 */
+  var CARD_DEEP  = [239, 160, 184];   /* #EFA0B8 */
+
+  function mixColor(from, to, t) {
+    var r = Math.round(from[0] + (to[0] - from[0]) * t);
+    var g = Math.round(from[1] + (to[1] - from[1]) * t);
+    var b = Math.round(from[2] + (to[2] - from[2]) * t);
+    return "rgb(" + r + "," + g + "," + b + ")";
+  }
+
+  /* 按卡片在列表里的先后刷色：第 1 张最浅，最后一张最深 */
+  function paintCardColors() {
+    var cards = listEl.querySelectorAll(".letter");
+    var total = cards.length;
+    for (var i = 0; i < total; i++) {
+      /* 只有一封时给个浅粉中间调，不然像一张白纸贴在粉墙上 */
+      var t = total < 2 ? 0.45 : i / (total - 1);
+      cards[i].style.setProperty("--card-bg", mixColor(CARD_LIGHT, CARD_DEEP, t));
+    }
+  }
+
+  /* ---------- 到期判断：只用年月日比 ---------- */
+  function dayInfo(letter) {
+    var p = letter.openAt.split("-").map(Number);
+    var target = new Date(p[0], p[1] - 1, p[2]);
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    var daysLeft = Math.round((target - today) / 86400000);
+    return { daysLeft: daysLeft, isLocked: daysLeft > 0 };
+  }
+
+  function fmtCnDate(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+    if (!m) { return s || ""; }
+    return m[1] + " 年 " + Number(m[2]) + " 月 " + Number(m[3]) + " 日";
+  }
+
+  function fmtMd(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+    return m ? (m[2] + "·" + m[3]) : (s || "");
+  }
+
+  /* ---------- 拆信层元素 ---------- */
+  var envMask = document.getElementById("env-mask");
+  var envStage = document.getElementById("env-stage");
+  var env = document.getElementById("env");
+  var envTo = document.getElementById("env-to");
+  var envWhen = document.getElementById("env-when");
+  var envYear = document.getElementById("env-year");
+  var envMd = document.getElementById("env-md");
+  var envHint = document.getElementById("env-hint");
+  var envCancel = document.getElementById("env-cancel");
+  var envOpenNow = document.getElementById("env-open-now");
+  var envConfirm = document.getElementById("env-confirm");
+  var envConfirmCancel = document.getElementById("env-confirm-cancel");
+  var envConfirmOk = document.getElementById("env-confirm-ok");
+  var envRecycle = document.getElementById("env-recycle");
+  var recycleConfirm = document.getElementById("recycle-confirm");
+  var recycleCancel = document.getElementById("recycle-cancel");
+  var recycleOk = document.getElementById("recycle-ok");
+  var envLetterTo = document.getElementById("env-letter-to");
+  var envLetterBody = document.getElementById("env-letter-body");
+  var envLetterSign = document.getElementById("env-letter-sign");
+  var envLetterDate = document.getElementById("env-letter-date");
+
+  /* ---------- 拆信动效：像素爱心飘落（Canvas，参考站同款节奏） ----------
+     心是 9×8 的像素格子预渲染成小图再整数倍放大（1×/2×/3×），不旋转只左右飘，
+     边缘不糊。系统开了「减少动态效果」就不启动。 */
+  var heartCanvas = document.getElementById("env-hearts");
+  var heartCtx = heartCanvas.getContext("2d");
+  var heartRaf = null;
+  var heartTimer = null;
+  var hearts = [];
+  var heartW = 0;
+  var heartH = 0;
+  var heartSprites = null;
+  var heartReduced = !!window.matchMedia
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var HEART_PIXELS = [
+    "011000110",
+    "111101111",
+    "111111111",
+    "111111111",
+    "011111110",
+    "001111100",
+    "000111000",
+    "000010000"
+  ];
+  var HEART_COLORS = ["#FEF0F4", "#FBDCE7", "#F5BFD3", "#EFA0B8", "#E1628D"];
+
+  function buildHeartSprites() {
+    if (heartSprites) { return; }
+    heartSprites = HEART_COLORS.map(function (color) {
+      var c = document.createElement("canvas");
+      c.width = 9;
+      c.height = 8;
+      var cx = c.getContext("2d");
+      cx.fillStyle = color;
+      for (var y = 0; y < HEART_PIXELS.length; y++) {
+        for (var x = 0; x < 9; x++) {
+          if (HEART_PIXELS[y].charAt(x) === "1") { cx.fillRect(x, y, 1, 1); }
+        }
+      }
+      return c;
+    });
+  }
+
+  function sizeHeartCanvas() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    heartW = window.innerWidth;
+    heartH = window.innerHeight;
+    heartCanvas.width = Math.floor(heartW * dpr);
+    heartCanvas.height = Math.floor(heartH * dpr);
+    heartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    heartCtx.imageSmoothingEnabled = false;   /* 放大不糊边 */
+  }
+
+  function makeHeart() {
+    var scale = 1 + Math.floor(Math.random() * 3);
+    return {
+      x: Math.random() * Math.max(1, heartW - 27),
+      y: -40 - Math.random() * 90,
+      size: 9 * scale,
+      vy: 0.55 + Math.random() * 1.1,
+      sway: Math.random() * Math.PI * 2,
+      swaySpd: 0.012 + Math.random() * 0.02,
+      alpha: 0.5 + Math.random() * 0.45,
+      colorIdx: Math.floor(Math.random() * HEART_COLORS.length)
+    };
+  }
+
+  function heartLoop() {
+    heartCtx.clearRect(0, 0, heartW, heartH);
+    heartCtx.imageSmoothingEnabled = false;
+
+    if (hearts.length < 34 && Math.random() < 0.28) {
+      hearts.push(makeHeart());
+    }
+
+    for (var i = hearts.length - 1; i >= 0; i--) {
+      var h = hearts[i];
+      h.sway += h.swaySpd;
+      h.x += Math.sin(h.sway) * 0.5;
+      h.y += h.vy;
+
+      if (h.y > heartH + 40) { hearts.splice(i, 1); continue; }
+
+      var alpha = h.alpha;
+      if (h.y > heartH - 70) { alpha *= Math.max(0, (heartH - h.y) / 70); }
+      heartCtx.globalAlpha = alpha;
+      heartCtx.drawImage(
+        heartSprites[h.colorIdx],
+        Math.round(h.x),
+        Math.round(h.y),
+        h.size,
+        Math.round(h.size * 8 / 9)
+      );
+    }
+    heartCtx.globalAlpha = 1;
+
+    heartRaf = requestAnimationFrame(heartLoop);
+  }
+
+  function startHearts() {
+    if (heartReduced) { return; }
+    buildHeartSprites();
+    sizeHeartCanvas();
+    hearts = [];
+    for (var i = 0; i < 10; i++) {
+      var h = makeHeart();
+      h.y = Math.random() * heartH * 0.45;
+      hearts.push(h);
+    }
+    if (!heartRaf) { heartRaf = requestAnimationFrame(heartLoop); }
+  }
+
+  function stopHearts() {
+    if (heartTimer) { clearTimeout(heartTimer); heartTimer = null; }
+    if (heartRaf) { cancelAnimationFrame(heartRaf); heartRaf = null; }
+    hearts = [];
+    if (heartW > 0) { heartCtx.clearRect(0, 0, heartW, heartH); }
+  }
+
+  var current = null;     /* { letter, card, info } —— 当前拆的是哪封信 */
+  var lastFocus = null;   /* 收起后光标回哪张卡 */
+
+  /* ---------- 把信一封一封摆出来 ---------- */
+  function buildCard(letter, index) {
+    var info = dayInfo(letter);
+    var toName = letter.to || "未来的自己";
+    var oneLine = (letter.text || "").replace(/\s+/g, " ").trim();
+
+    var card = document.createElement("article");
+    card.className = "letter";
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("data-id", letter.id);
+    card.setAttribute("data-days", info.isLocked ? ("还剩 " + info.daysLeft + " 天") : "可以拆了");
+    card.setAttribute("aria-label",
+      "信，收信人 " + toName + "，" +
+      (info.isLocked ? ("还要等 " + info.daysLeft + " 天") : "可以拆了"));
+
+    /* 封条 */
+    var seal = document.createElement("span");
+    seal.className = "seal";
+    seal.setAttribute("aria-hidden", "true");
+
+    var to = document.createElement("span");
+    to.className = "letter-to";
+    to.textContent = toName;
+
+    if (index === 0) {
+      /* 首封 = 2×2 大卡：01 编号 + 封条 / 收信人 + 正文首句 / 徽标 + 日期 */
+      var top = document.createElement("div");
+      top.className = "letter-top";
+      var idx = document.createElement("span");
+      idx.className = "letter-idx";
+      idx.textContent = "01 / 最近的一封";
+      top.appendChild(idx);
+      top.appendChild(seal);
+
+      var mid = document.createElement("div");
+      mid.className = "letter-mid";
+      var first = document.createElement("p");
+      first.className = "letter-first";
+      first.textContent = oneLine || "（这封信里没有写字）";
+      mid.appendChild(to);
+      mid.appendChild(first);
+
+      card.appendChild(top);
+      card.appendChild(mid);
+    } else {
+      /* 其余 = 1×1 小卡：只放收信人 / 封条 */
+      var topS = document.createElement("div");
+      topS.className = "letter-top";
+      topS.appendChild(to);
+      topS.appendChild(seal);
+      card.appendChild(topS);
+    }
+
+    /* 底：状态徽标 + 投递日期（列表不再摊开正文、没有「看一眼」「回收」） */
+    var foot = document.createElement("div");
+    foot.className = "letter-foot";
+
+    var badge = document.createElement("span");
+    badge.className = "badge " + (info.isLocked ? "is-wait" : "is-ready");
+    badge.textContent = info.isLocked ? ("还要等 " + info.daysLeft + " 天") : "可以拆了";
+
+    var date = document.createElement("span");
+    date.className = "letter-date";
+    if (index === 0) {
+      date.textContent = (letter.createdAt || "") + " 投递 · 点卡片拆开";
+    } else {
+      var md = /^\d{4}-\d{2}-\d{2}$/.test(letter.createdAt || "") ? letter.createdAt.slice(5) : (letter.createdAt || "");
+      date.textContent = md + " 投递";
+    }
+
+    foot.appendChild(badge);
+    foot.appendChild(date);
+    card.appendChild(foot);
+
+    /* 点卡片 / 键盘回车、空格 → 浮出信封 */
+    function openThis() { openEnvelope(letter, card, info); }
+    card.addEventListener("click", openThis);
+    card.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openThis();
+      }
+    });
+
+    return card;
+  }
+
+  /* 整张列表重画一遍：首封永远是大卡，删信后剩下的重新排 */
+  function renderList() {
+    var letters = getLetters();
+    listEl.innerHTML = "";
+    letters.forEach(function (letter, index) {
+      listEl.appendChild(buildCard(letter, index));
+    });
+
+    countEl.textContent = "共 " + letters.length + " 封";
+    emptyTip.hidden = letters.length > 0;
+    mbTip.hidden = letters.length === 0;
+    listEl.hidden = letters.length === 0;
+    listEl.classList.toggle("is-single", letters.length === 1);
+    listEl.classList.toggle("is-pair", letters.length === 2);
+
+    /* 全部摆完，统一按顺序刷一遍从浅到深的底色 */
+    paintCardColors();
+  }
+
+  /* ---------- 拆信层：封着 / 提前拆确认 / 信纸拆开 / 回收 ---------- */
+  function fillEnvelope(letter, info) {
+    var toName = letter.to || "未来的自己";
+
+    envTo.textContent = toName;
+    envWhen.textContent = letter.openAt + " 开封";
+    envYear.textContent = letter.openAt.split("-")[0] || "";
+    envMd.textContent = fmtMd(letter.openAt);
+    env.setAttribute("aria-label", "信封，收信人 " + toName + "，" + letter.openAt + " 开封");
+
+    envHint.textContent = info.isLocked
+      ? ("这封信还要等 " + info.daysLeft + " 天，封条还在")
+      : "这封信到期了，点信封拆开";
+    envOpenNow.textContent = info.isLocked ? "现在拆开" : "拆开";
+
+    /* 信纸三段：抬头 / 正文（原样保留换行）/ 落款（写信那天） */
+    envLetterTo.textContent = "To " + toName + "：";
+
+    /* 正文：按原换行拆成「一行一个 span」，拆开时逐行淡入上移（参考站节奏）。
+       空行塞一个不换行空格占住行高；超过 16 行后面的不再往后拖，总时长封顶。 */
+    envLetterBody.innerHTML = "";
+    var lines = (letter.text || "").split("\n");
+    var lastDelay = 1150;
+    for (var i = 0; i < lines.length; i++) {
+      var line = document.createElement("span");
+      line.className = "env-line";
+      line.textContent = lines[i] === "" ? "\u00a0" : lines[i];
+      lastDelay = 1150 + Math.min(i, 16) * 110;
+      line.style.animationDelay = lastDelay + "ms";
+      envLetterBody.appendChild(line);
+    }
+
+    envLetterSign.textContent = "落款人：" + (letter.from || "我");
+    /* 动画挂在外层 <p class="env-letter-sign"> 上，延迟也得写在它身上（内层 span 只管落款文字） */
+    envLetterSign.parentNode.style.animationDelay = (lastDelay + 220) + "ms";
+    envLetterDate.textContent = fmtCnDate(letter.createdAt);
+  }
+
+  function resetEnvelopeState() {
+    stopHearts();
+    env.classList.add("is-locked");
+    envMask.classList.remove("is-open");
+    envMask.classList.remove("is-recycling");
+    envMask.classList.remove("is-confirming");
+    envConfirm.hidden = true;
+    recycleConfirm.hidden = true;
+  }
+
+  function openEnvelope(letter, card, info) {
+    current = { letter: letter, card: card, info: info };
+    lastFocus = card;
+    resetEnvelopeState();
+    fillEnvelope(letter, info);
+    envMask.hidden = false;
+    document.body.style.overflow = "hidden";   /* 遮罩期间别让底下的页面滚 */
+    env.focus();
+  }
+
+  function closeEnvelope() {
+    envMask.hidden = true;
+    resetEnvelopeState();
+    document.body.style.overflow = "";
+    if (lastFocus && document.body.contains(lastFocus)) { lastFocus.focus(); }
+    current = null;
+  }
+
+  /* 拆开：封口翻上去、封条消失、信纸浮上来。
+     提前拆不记录任何状态 —— 回到列表还是封着的样子 */
+  function doOpen() {
+    if (!current) { return; }
+    envConfirm.hidden = true;
+    envMask.classList.remove("is-confirming");
+    env.classList.remove("is-locked");   /* 封条碎 → 翻盖翻开 → 信纸抽出（时间差由 CSS 延迟排） */
+    envMask.classList.add("is-open");
+
+    /* 爱心等信纸抽出来一点再飘（约 1 秒后），先停掉上一轮，防止连点叠出两套 */
+    stopHearts();
+    heartTimer = setTimeout(function () {
+      heartTimer = null;
+      if (!envMask.hidden && envMask.classList.contains("is-open")) { startHearts(); }
+    }, 1000);
+  }
+
+  function showEarlyConfirm() {
+    if (!current) { return; }
+    envMask.classList.add("is-confirming");   /* 问的时候先把「先不拆 / 现在拆开 / 回收」收起来 */
+    envConfirm.hidden = false;
+    envConfirmCancel.focus();
+  }
+
+  /* 点信封本体：未到期 → 先二次确认；到期 → 直接翻开 */
+  env.addEventListener("click", function () {
+    if (!current || !env.classList.contains("is-locked")) { return; }
+    if (current.info.isLocked) { showEarlyConfirm(); } else { doOpen(); }
+  });
+  env.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      env.click();
+    }
+  });
+
+  envCancel.addEventListener("click", closeEnvelope);
+
+  envOpenNow.addEventListener("click", function () {
+    if (!current) { return; }
+    if (current.info.isLocked) { showEarlyConfirm(); } else { doOpen(); }
+  });
+
+  envConfirmCancel.addEventListener("click", function () {
+    envConfirm.hidden = true;
+    envMask.classList.remove("is-confirming");
+    envOpenNow.focus();
+  });
+
+  envConfirmOk.addEventListener("click", doOpen);
+
+  /* 回收入口放在拆信层里：点一下先问一次，不直接删 */
+  envRecycle.addEventListener("click", function () {
+    if (!current) { return; }
+    envConfirm.hidden = true;
+    envMask.classList.add("is-recycling");
+    recycleConfirm.hidden = false;
+    recycleCancel.focus();
+  });
+
+  function cancelRecycle() {
+    recycleConfirm.hidden = true;
+    envMask.classList.remove("is-recycling");
+    envRecycle.focus();
+  }
+
+  recycleCancel.addEventListener("click", cancelRecycle);
+
+  recycleOk.addEventListener("click", function () {
+    if (!current) { return; }
+    deleteLetter(current.letter.id);
+    closeEnvelope();     /* 里面的卡片已经换新了，焦点会自然落回 body */
+    renderList();
+  });
+
+  /* 点遮罩空白 / 舞台空白：收回 */
+  envMask.addEventListener("click", function (e) {
+    if (e.target === envMask || e.target === envStage) { closeEnvelope(); }
+  });
+
+  /* Esc：先退确认框，再收起整层 */
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || envMask.hidden) { return; }
+    if (!recycleConfirm.hidden) { cancelRecycle(); return; }
+    if (!envConfirm.hidden) {
+      envConfirm.hidden = true;
+      envMask.classList.remove("is-confirming");
+      envOpenNow.focus();
+      return;
+    }
+    closeEnvelope();
+  });
+
+  /* 切走标签页：先停爱心，回来还在拆开态就接着飘 */
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      if (heartRaf) { cancelAnimationFrame(heartRaf); heartRaf = null; }
+    } else if (!envMask.hidden && envMask.classList.contains("is-open") && !heartRaf && !heartReduced) {
+      sizeHeartCanvas();
+      heartRaf = requestAnimationFrame(heartLoop);
+    }
+  });
+
+  /* 窗口变了：画布跟着铺满（只在拆开态才需要重新量） */
+  window.addEventListener("resize", function () {
+    if (!envMask.hidden && envMask.classList.contains("is-open")) { sizeHeartCanvas(); }
+  });
+
+  /* 从写信页后退回来时，信可能刚存进去：重新画一遍 */
+  window.addEventListener("pageshow", function (e) {
+    if (e.persisted) { renderList(); }
+  });
+
+  renderList();
+})();
+</script>
+
+</body>
+</html>

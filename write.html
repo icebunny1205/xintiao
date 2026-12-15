@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>写信 · 信条</title>
+<!-- A-13：先把像素字体拉下来，首屏标题不先从宋体跳一下 -->
+<link rel="preload" href="fonts/ark-12px-zh.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* A-7：日历翻到头了，箭头变淡、点不动。
+     （接口里说让 B 补一条 .pixel-nav[disabled]，B 还没交，先放这） */
+  .pixel-nav:disabled,
+  .pixel-nav:disabled:hover {
+    opacity: .35;
+    cursor: default;
+    background: #fff0f5;
+  }
+
+  /* A-10：键盘走到日历格子上时，得看得见自己在哪一格 */
+  .pixel-day:focus-visible {
+    outline: 2px solid #c27a8d;
+    outline-offset: -2px;
+  }
+
+  /* ---------- 投递完成：整屏虚化，中间一张像素按钮 ----------
+     图片是 img/btn-start.png（584×257，按原图像素重排过，边框补齐、边缘硬化）。
+     用 <img> 而不是拿 CSS 拼，是为了保住原图的像素画：改成 div 再画一遍，
+     那些 6px 的爱心和 4px 的笔画就再也对不齐了。
+     image-rendering: pixelated 让它在放大/缩小显示时都按最近邻取样，
+     毛边不会被浏览器抹成糊的渐变。 */
+
+  .sent-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background:
+      radial-gradient(ellipse at 50% 48%,
+        rgba(255, 252, 253, .10) 0%,
+        rgba(110, 45, 66, .18) 55%,
+        rgba(84, 28, 47, .46) 100%);
+    -webkit-backdrop-filter: blur(7px) saturate(.92);
+    backdrop-filter: blur(7px) saturate(.92);
+    animation: sentMaskIn .3s ease-out both;
+  }
+  .sent-mask[hidden] { display: none; }
+
+  @keyframes sentMaskIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  .sent-btn {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    line-height: 0;
+    cursor: pointer;
+    animation: sentBtnPop .42s cubic-bezier(.2, 1.5, .4, 1) backwards;
+  }
+
+  /* 整张图（外框 + 图标 + 字）放这里，只负责摆位置和投影 */
+  .sent-pic {
+    position: relative;
+    display: block;
+    /* 435 = 145 格 × 3px，整数倍，每个方块正好 3px，是这张图最清晰的档位。 */
+    width: min(435px, 62vw);
+  }
+  .sent-frame {
+    display: block;
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+    filter:
+      drop-shadow(0 6px 0 rgba(150, 62, 92, .18))
+      drop-shadow(0 14px 18px rgba(84, 28, 47, .28));
+  }
+
+  /* 小方框是单独一张图，压在上面。它和底图同一个像素格、同一位置 */
+  .sent-heart {
+    position: absolute;
+    left: 37.24%;
+    top: 70.31%;
+    width: 25.52%;
+    height: auto;
+    image-rendering: pixelated;
+    transform-origin: 50% 50%;
+    transition: transform .12s ease-out, filter .12s ease-out;
+  }
+
+  .sent-btn:focus { outline: none; }
+  .sent-btn:focus-visible {
+    outline: none;
+    filter: drop-shadow(0 0 10px rgba(255, 214, 230, .95));
+  }
+
+  @keyframes sentBtnPop {
+    from { transform: scale(.86); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+
+  /* 按下：小方框右下挪 2px 并压暗；悬停：小方框轻微放大 */
+  .sent-btn:active .sent-heart {
+    transform: translate(2px, 2px);
+    filter: brightness(.9);
+  }
+  @media (hover: hover) {
+    .sent-btn:hover .sent-heart { transform: scale(1.06); }
+    .sent-btn:hover:active .sent-heart { transform: translate(2px, 2px) scale(1.06); }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a class="nav-link" href="home.html">门厅</a>
+  <a class="nav-link" href="mailbox.html">信箱</a>
+</nav>
+
+<main class="write-wrap">
+  <div class="write-head">
+    <h1>写一封信</h1>
+    <span class="field-hint">先写下来，右边补两件小事就能投</span>
+  </div>
+
+  <div class="write-grid">
+    <!-- 左：信纸 -->
+    <section class="paper" id="paper" aria-label="信纸">
+      <div class="paper-head"><span>信纸 / 正文</span><span>写给未来的自己</span></div>
+      <textarea id="letter-text" maxlength="8000" placeholder="有些话，写下来就够了……" aria-label="信纸正文"></textarea>
+      <!-- 12/13 v2.1：自绘滚动条。原生那条只剩滚动功能（已涂透明），
+           看得见的是这一个固定 64px 的像素短块，长度不随信的长短变。 -->
+      <div class="pixel-bar" id="pixel-bar" hidden>
+        <span class="pixel-bar-thumb" id="pixel-bar-thumb"></span>
+      </div>
+      <div class="paper-foot">
+        <span id="char-count" class="char-count">还可以写 8000 字</span>
+        <span>只有这台电脑看得到</span>
+      </div>
+    </section>
+
+    <!-- 右：投递清单（常驻，不再藏在弹窗后） -->
+    <aside class="write-side" aria-label="投递清单">
+      <div class="side-panel">
+        <div class="step">
+          <p class="step-t"><b>1</b><span>寄给谁（可不填）</span></p>
+          <input type="text" id="recipient" class="input" placeholder="未来的自己" maxlength="20">
+          <span class="field-hint">留空就默认写给自己</span>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="step">
+          <p class="step-t"><b>2</b><span>哪天能打开</span></p>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="openWhen" value="1m" checked><span>1 个月</span></label>
+            <label class="opt"><input type="radio" name="openWhen" value="6m"><span>半年</span></label>
+            <label class="opt"><input type="radio" name="openWhen" value="1y"><span>1 年</span></label>
+            <label class="opt"><input type="radio" name="openWhen" value="pick"><span>自己选一天</span></label>
+          </div>
+          <!-- 自绘日历的「牌子」：readonly 是故意的，点了只弹下面那套像素日历 -->
+          <input type="text" id="open-date" class="input" readonly placeholder="点这里挑一天" aria-label="自己选一天">
+          <p id="date-tip" class="date-tip" hidden>先在上面选一个日期</p>
+          <span class="field-hint">选好之后才会真的封口</span>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="step">
+          <p class="step-t"><b>3</b><span>落款写谁（可不填）</span></p>
+          <input type="text" id="signer" class="input" placeholder="我" maxlength="20">
+          <span class="field-hint">留空就写「我」</span>
+        </div>
+      </div>
+
+      <div class="side-panel">
+        <p class="side-sec-title"><span>投递清单</span><span id="check-count">0 / 3</span></p>
+        <div class="px-progress" aria-hidden="true">
+          <i id="px-1"></i><i id="px-2"></i><i id="px-3"></i>
+        </div>
+        <p class="progress-note" id="progress-note">先把正文写下来</p>
+        <p id="save-error" class="save-error" hidden>这封信没存上，浏览器空间可能满了，先把正文复制出来再试。</p>
+
+        <div class="side-actions">
+          <button id="main-action" class="btn-primary" type="button">封上口，投进去</button>
+          <button id="think-again" class="btn-ghost" type="button">再想想</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- 投递完成：整屏虚化 + 中间的像素按钮 -->
+<div id="sent-mask" class="sent-mask" hidden>
+  <button id="sent-btn" class="sent-btn" type="button" aria-label="去信箱看看">
+    <span class="sent-pic">
+      <img class="sent-frame" src="img/btn-start.png" alt="投递完成">
+      <img class="sent-heart" src="img/btn-heart.png" alt="">
+    </span>
+  </button>
+</div>
+
+<!-- 12/13：像素风日历。骨架写死在这里，里面 42 个格子由 JS 生成 -->
+<div class="pixel-cal" id="pixel-cal" hidden>
+  <div class="pixel-cal-head">
+    <button class="pixel-nav" type="button" data-nav="-1" aria-label="上个月">&lt;</button>
+    <span class="pixel-cal-title" id="pixel-cal-title"></span>
+    <button class="pixel-nav" type="button" data-nav="1" aria-label="下个月">&gt;</button>
+  </div>
+  <div class="pixel-cal-week">
+    <span>日</span><span>一</span><span>二</span><span>三</span>
+    <span>四</span><span>五</span><span>六</span>
+  </div>
+  <div class="pixel-cal-grid" id="pixel-cal-grid"></div>
+  <div class="pixel-cal-foot">
+    <button class="pixel-cal-btn" type="button" id="pixel-cal-clear">清除</button>
+    <button class="pixel-cal-btn" type="button" id="pixel-cal-today">今天</button>
+  </div>
+</div>
+
+<script src="store.js"></script>
+<script>
+(function () {
+  var body = document.getElementById("letter-text");
+  var mainAction = document.getElementById("main-action");
+  var thinkAgain = document.getElementById("think-again");
+  var recipient = document.getElementById("recipient");
+  var signer = document.getElementById("signer");
+  var openDate = document.getElementById("open-date");
+  var dateTip = document.getElementById("date-tip");
+  var saveError = document.getElementById("save-error");
+  var charCount = document.getElementById("char-count");
+  var pickRadio = document.querySelector('input[name="openWhen"][value="pick"]');
+  var sentMask = document.getElementById("sent-mask");
+  var sentBtn = document.getElementById("sent-btn");
+  var checkCount = document.getElementById("check-count");
+  var progressNote = document.getElementById("progress-note");
+  var px1 = document.getElementById("px-1");
+  var px2 = document.getElementById("px-2");
+  var px3 = document.getElementById("px-3");
+
+  /* ---------- 12/13 v2.1：自绘滚动条 ----------
+     原生滑块的长度 = 可视高度 ÷ 内容总高，CSS 改不了。
+     所以原生那条涂成透明（滚动、拖拽、滚轮全照旧），
+     这里只负责画一个小方块，并把它挪到对应的位置。长度恒为 64px。 */
+  var pixelBar = document.getElementById("pixel-bar");
+  var pixelThumb = document.getElementById("pixel-bar-thumb");
+  var THUMB_H = 64;
+
+  function syncBar() {
+    var maxScroll = body.scrollHeight - body.clientHeight;
+    if (maxScroll <= 1) {         /* 内容装得下，就没有滚动条 */
+      pixelBar.hidden = true;
+      return;
+    }
+    pixelBar.hidden = false;
+
+    var trackH = pixelBar.clientHeight;
+    var h = Math.min(THUMB_H, trackH);
+    pixelThumb.style.height = h + "px";
+
+    /* 比例换算：滚动位置 0~1 → 方块可走的那段 0~1 */
+    var maxTop = trackH - h;
+    var top = maxScroll > 0 ? (body.scrollTop / maxScroll) * maxTop : 0;
+    pixelThumb.style.transform = "translateY(" + top + "px)";
+  }
+
+  body.addEventListener("scroll", syncBar);
+  body.addEventListener("input", syncBar);
+  window.addEventListener("resize", syncBar);
+  /* 字体是后加载的，加载完行高会变、总高也跟着变，得重算一次 */
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(syncBar);
+  }
+  syncBar();
+
+  /* ---------- 点哪儿滚哪儿 ----------
+     点空白 → 方块中心落到手指那儿（点哪滚哪）
+     按住方块 → 保持抓取点，跟着手走，不会一按就跳一下 */
+  function scrollToTop(top) {
+    var maxScroll = body.scrollHeight - body.clientHeight;
+    var maxTop = pixelBar.clientHeight - pixelThumb.offsetHeight;
+    if (maxScroll <= 0 || maxTop <= 0) { return; }
+    var t = Math.min(maxTop, Math.max(0, top));
+    body.scrollTop = (t / maxTop) * maxScroll;
+  }
+
+  pixelBar.addEventListener("pointerdown", function (e) {
+    var maxScroll = body.scrollHeight - body.clientHeight;
+    if (maxScroll <= 0) { return; }
+    e.preventDefault();
+
+    var rect = pixelBar.getBoundingClientRect();
+    var h = pixelThumb.offsetHeight;
+    var maxTop = Math.max(1, pixelBar.clientHeight - h);
+    var grabbing = e.target === pixelThumb;
+    var startY = e.clientY;
+
+    /* 按在方块上：就是它现在的位置，一指按下去不会跳。
+       点在空白处：按点击高度直接换算。 */
+    var grab = grabbing
+      ? (body.scrollTop / maxScroll) * maxTop
+      : ((startY - rect.top) / rect.height) * maxTop;
+
+    scrollToTop(grab);
+    if (grabbing) { pixelThumb.classList.add("is-dragging"); }
+    pixelBar.setPointerCapture(e.pointerId);
+
+    function onMove(ev) {
+      scrollToTop(grab + (ev.clientY - startY));
+    }
+    function onUp() {
+      pixelThumb.classList.remove("is-dragging");
+      pixelBar.removeEventListener("pointermove", onMove);
+      pixelBar.removeEventListener("pointerup", onUp);
+      pixelBar.removeEventListener("pointercancel", onUp);
+    }
+    pixelBar.addEventListener("pointermove", onMove);
+    pixelBar.addEventListener("pointerup", onUp);
+    pixelBar.addEventListener("pointercancel", onUp);
+  });
+
+  /* 日期一律拼成 "YYYY-MM-DD" 十位字符串，不用 toISOString（那是格林尼治时间，国内差一天） */
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function fmt(d) {
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+
+  /* 1 个月加 30 天，半年 180，1 年 365，自己选就直接用选的那天 */
+  function openAtFrom(choice, picked) {
+    if (choice === "pick") { return picked; }
+    var add = choice === "1m" ? 30 : (choice === "6m" ? 180 : 365);
+    var d = new Date();
+    d.setDate(d.getDate() + add);
+    return fmt(d);
+  }
+
+  function currentChoice() {
+    return document.querySelector('input[name="openWhen"]:checked').value;
+  }
+
+  var todayMark = new Date();
+  var todayStr = fmt(todayMark);
+
+  /* ---------- 日期框：点它自动选中「自己选一天」 ---------- */
+  openDate.addEventListener("focus", function () {
+    pickRadio.checked = true;
+    refreshProgress();
+  });
+  openDate.addEventListener("input", function () {
+    pickRadio.checked = true;
+    dateTip.hidden = true;
+    refreshProgress();
+  });
+
+  /* ---------- 12/13：像素日历 ---------- */
+  var cal = document.getElementById("pixel-cal");
+  var calGrid = document.getElementById("pixel-cal-grid");
+  var calTitle = document.getElementById("pixel-cal-title");
+  var calClear = document.getElementById("pixel-cal-clear");
+  var calToday = document.getElementById("pixel-cal-today");
+
+  var viewY = todayMark.getFullYear();
+  var viewM = todayMark.getMonth();
+  var calPrev = cal.querySelector('[data-nav="-1"]');
+  var calNext = cal.querySelector('[data-nav="1"]');
+
+  /* A-7：日历不能翻到没边的地方。
+     最早停在这个月，最晚到今天往后 10 年。 */
+  var maxDay = new Date(todayMark.getFullYear() + 10, todayMark.getMonth(), todayMark.getDate());
+  var maxStr = fmt(maxDay);
+  var maxY = maxDay.getFullYear();
+  var maxM = maxDay.getMonth();
+
+  /* A-10：键盘操作时焦点停在哪一天，方向键就是从这一天开始挪的 */
+  var focusDate = todayStr;
+
+  function renderCal() {
+    calTitle.textContent = viewY + " 年 " + (viewM + 1) + " 月";
+    calPrev.disabled = (viewY === todayMark.getFullYear() && viewM === todayMark.getMonth());
+    calNext.disabled = (viewY === maxY && viewM === maxM);
+
+    /* 从本月 1 号所在那周的星期天开始铺，固定 6 行 42 格 */
+    var first = new Date(viewY, viewM, 1);
+    var start = new Date(viewY, viewM, 1 - first.getDay());
+    var cur = openDate.value;
+    var html = "";
+
+    for (var i = 0; i < 42; i++) {
+      var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      var s = fmt(d);
+      var other = d.getMonth() !== viewM;
+      var off = s < todayStr || s > maxStr;   /* 今天以前、十年以后都寄不出去 */
+      var cls = "pixel-day";
+      if (other) { cls += " is-other"; }
+      if (s === todayStr) { cls += " is-today"; }
+      if (s === cur) { cls += " is-sel"; }
+      if (off) { cls += " is-off"; }
+
+      /* A-10：整张日历只占一个 Tab 位 */
+      html += '<button type="button" class="' + cls + '" data-d="' + s + '"' +
+              ' tabindex="' + (s === focusDate ? "0" : "-1") + '"' +
+              (off ? " disabled" : "") + ">" + d.getDate() + "</button>";
+    }
+    calGrid.innerHTML = html;
+  }
+
+  /* 把键盘焦点放到 focusDate 那一格上；那格不在当前月份就先把日历翻过去 */
+  function focusDateCell() {
+    var p = focusDate.split("-").map(Number);
+    if (p[0] !== viewY || p[1] - 1 !== viewM) {
+      viewY = p[0];
+      viewM = p[1] - 1;
+      renderCal();
+    }
+    var cell = calGrid.querySelector('[data-d="' + focusDate + '"]');
+    if (cell && !cell.disabled) { cell.focus(); }
+  }
+
+  /* 摆位置：默认贴在日期框正下方；下面塞不下就翻到框上面去 */
+  function placeCal() {
+    var r = openDate.getBoundingClientRect();
+    cal.style.width = r.width + "px";
+    cal.hidden = false;
+
+    var h = cal.offsetHeight;
+    var left = r.left;
+    if (left + r.width > window.innerWidth - 8) {
+      left = window.innerWidth - 8 - r.width;
+    }
+    cal.style.left = Math.max(8, left) + "px";
+
+    var below = r.bottom + 8;
+    var top;
+    if (below + h > window.innerHeight - 8) {
+      top = r.top - 8 - h;
+      if (top < 8) { top = Math.max(8, window.innerHeight - 8 - h); }
+    } else {
+      top = below;
+    }
+    cal.style.top = top + "px";
+  }
+
+  function openCal() {
+    var base = openDate.value ? new Date(openDate.value + "T00:00:00") : new Date();
+    if (isNaN(base.getTime())) { base = new Date(); }
+    viewY = base.getFullYear();
+    viewM = base.getMonth();
+    focusDate = fmt(base);
+    if (focusDate < todayStr) { focusDate = todayStr; }
+    if (focusDate > maxStr) { focusDate = maxStr; }
+    renderCal();
+    cal.hidden = false;
+    placeCal();
+    focusDateCell();
+
+    /* 隔一帧再摆一次，拿到的才是真实高度 */
+    setTimeout(function () {
+      if (!cal.hidden) { placeCal(); }
+    }, 16);
+  }
+
+  function closeCal() {
+    cal.hidden = true;
+  }
+
+  /* 点牌子：开/关。键盘用户按回车或空格也能开 */
+  openDate.addEventListener("click", function () {
+    if (cal.hidden) { openCal(); } else { closeCal(); }
+  });
+  openDate.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (cal.hidden) { openCal(); } else { closeCal(); }
+    }
+  });
+
+  /* A-10：日历里全程用键盘走 —— 左右一天、上下一周 */
+  var KEY_STEP = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+  calGrid.addEventListener("keydown", function (e) {
+    var step = KEY_STEP[e.key];
+    if (!step) { return; }
+    var day = e.target.closest(".pixel-day");
+    if (!day) { return; }
+    e.preventDefault();
+    var p = day.getAttribute("data-d").split("-").map(Number);
+    var ns = fmt(new Date(p[0], p[1] - 1, p[2] + step));
+    if (ns < todayStr || ns > maxStr) { return; }
+    focusDate = ns;
+    focusDateCell();
+  });
+
+  /* 日历里的点击：翻月 / 选日子 */
+  cal.addEventListener("click", function (e) {
+    var nav = e.target.closest("[data-nav]");
+    if (nav) {
+      if (nav.disabled) { return; }
+      viewM += Number(nav.getAttribute("data-nav"));
+      if (viewM < 0) { viewM = 11; viewY -= 1; }
+      if (viewM > 11) { viewM = 0; viewY += 1; }
+
+      var inView = fmt(new Date(viewY, viewM, 1));
+      if (inView < todayStr) { inView = todayStr; }
+      if (inView > maxStr) { inView = maxStr; }
+      focusDate = inView;
+      renderCal();
+      if (nav.disabled) { focusDateCell(); }
+      return;
+    }
+
+    var day = e.target.closest(".pixel-day");
+    if (!day || day.disabled) { return; }
+
+    var ds = day.getAttribute("data-d");
+    var dp = ds.split("-").map(Number);
+    var otherMonth = (dp[0] !== viewY || dp[1] - 1 !== viewM);
+
+    focusDate = ds;
+    openDate.value = ds;
+    openDate.dispatchEvent(new Event("input"));
+
+    if (otherMonth) {
+      /* A-8：点到上/下月的日子，先翻到它所在的月份、让那天亮成选中态；
+         再点一下（或按 Esc）才收起 */
+      viewY = dp[0];
+      viewM = dp[1] - 1;
+      renderCal();
+      focusDateCell();
+      return;
+    }
+    closeCal();
+    openDate.focus();
+  });
+
+  calClear.addEventListener("click", function () {
+    openDate.value = "";
+    openDate.dispatchEvent(new Event("input"));
+    closeCal();
+    openDate.focus();
+  });
+
+  calToday.addEventListener("click", function () {
+    focusDate = todayStr;
+    openDate.value = todayStr;
+    openDate.dispatchEvent(new Event("input"));
+    closeCal();
+    openDate.focus();
+  });
+
+  /* 点到日历外面：收起。window 变小也重新摆一次 */
+  document.addEventListener("pointerdown", function (e) {
+    if (cal.hidden) { return; }
+    if (cal.contains(e.target) || e.target === openDate) { return; }
+    closeCal();
+  });
+  window.addEventListener("resize", function () {
+    if (!cal.hidden) { placeCal(); }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") { return; }
+    if (!cal.hidden) { closeCal(); openDate.focus(); }
+  });
+
+  /* ---------- A-5：字数上限与计数 ----------
+     textarea 上已经写了 maxlength="8000"（浏览器自己拦）。
+     这里只负责信纸脚签上那行小字跟着走；剩 0 字时改成「写不下了」。 */
+  function refreshCount() {
+    var left = 8000 - body.value.length;
+    charCount.textContent = left > 0 ? ("还可以写 " + left + " 字") : "写不下了";
+  }
+
+  /* ---------- A-6：白纸提醒只在那一瞬间 ----------
+     空纸点投递，占位字会变成「一张白纸寄不出去……」。
+     之后只要打出东西，就换回原来那句。 */
+  body.addEventListener("input", function () {
+    if (body.value.trim()) {
+      body.placeholder = "有些话，写下来就够了……";
+    }
+    refreshCount();
+    refreshProgress();
+  });
+  refreshCount();
+
+  /* ---------- 投递清单进度（3 格：正文 / 开封日 / 封口投递） ---------- */
+  function refreshProgress() {
+    var hasText = body.value.trim().length > 0;
+    var dateOk = !!openAtFrom(currentChoice(), openDate.value);
+    var done = (hasText ? 1 : 0) + (dateOk ? 1 : 0);
+
+    checkCount.textContent = done + " / 3";
+    px1.classList.toggle("is-on", hasText);
+    px2.classList.toggle("is-on", dateOk);
+    px3.classList.remove("is-on");   /* 第三格是「封口投递」，点了才亮 */
+
+    if (hasText && dateOk) {
+      progressNote.textContent = "还差最后一步：封口投递";
+    } else if (hasText && !dateOk) {
+      progressNote.textContent = "还差两步：在上面挑一个日期";
+    } else if (!hasText && dateOk) {
+      progressNote.textContent = "还差两步：先把正文写下来";
+    } else {
+      progressNote.textContent = "先把正文写下来，再选个开封日";
+    }
+  }
+
+  recipient.addEventListener("input", refreshProgress);
+  signer.addEventListener("input", refreshProgress);
+
+  var radios = document.querySelectorAll('input[name="openWhen"]');
+  for (var ri = 0; ri < radios.length; ri++) {
+    radios[ri].addEventListener("change", function () {
+      if (currentChoice() !== "pick") { dateTip.hidden = true; }
+      refreshProgress();
+    });
+  }
+  refreshProgress();
+
+  /* 「再想想」：先不寄了 —— 光标回到信纸，接着改。
+     （原来弹窗里的「再想想」就是退回写信区；现在改成常驻布局，
+       点它不能把人直接带走丢掉草稿） */
+  thinkAgain.addEventListener("click", function () {
+    body.focus();
+  });
+
+  /* ---------- 封上口，投进去 ---------- */
+  mainAction.addEventListener("click", function () {
+    if (mainAction.disabled) { return; }
+
+    /* A-6：空纸拦下来，先写点什么 */
+    if (!body.value.trim()) {
+      body.focus();
+      body.placeholder = "一张白纸寄不出去，先写点什么……";
+      return;
+    }
+
+    saveError.hidden = true;
+
+    var openAt = openAtFrom(currentChoice(), openDate.value);
+    if (!openAt) {
+      dateTip.hidden = false;
+      openDate.focus();
+      return;
+    }
+    dateTip.hidden = true;
+
+    /* 点下去先锁按钮：手快再点几下也只存一封 */
+    mainAction.disabled = true;
+
+    var newId = saveLetter({
+      from: signer.value.trim() || "我",
+      to: recipient.value.trim(),
+      text: body.value,
+      openAt: openAt
+    });
+
+    /* A-1：存完马上查一遍。存不进就停在原地，不装成功 */
+    if (!getLetter(newId)) {
+      saveError.hidden = false;
+      mainAction.disabled = false;
+      return;
+    }
+
+    /* 成功：第三格亮一下，然后整屏虚化，浮出那张像素按钮 */
+    px3.classList.add("is-on");
+    checkCount.textContent = "3 / 3";
+    progressNote.textContent = "封好了，点中间那张按钮去信箱";
+
+    sentMask.hidden = false;
+    document.body.style.overflow = "hidden";   /* 遮罩期间别让底下的页面滚 */
+    sentBtn.focus();
+  });
+
+  /* 点了这张按钮 = 确认收下，去看信箱。
+     A-2：跳之前先把滚动放开 —— 不然浏览器后退回来时 overflow:hidden 还锁着 */
+  sentBtn.addEventListener("click", function () {
+    document.body.style.overflow = "";
+    location.href = "mailbox.html";
+  });
+
+  /* A-2：从浏览器缓存把这一页搬回来（后退/前进）时，页面的旧状态全清掉 */
+  window.addEventListener("pageshow", function () {
+    document.body.style.overflow = "";
+    sentMask.hidden = true;
+    mainAction.disabled = false;
+  });
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,209 @@
+/* 信条 · 撕纸的样式
+   这个文件只管"盖在页面上的那张纸"，归 C 座（撕纸）所有。
+   变量名和 class 名一律加 tear- / --t- 前缀，不会和 style.css 里的任何东西重名。
+   12/09 B 定完风格后，这里的值可以搬进 style.css，class 名不要改。 */
+
+:root {
+  --t-bg:        #e8e5e0;              /* 已改用全站背景图，这个值留着备用 */
+  --t-paper:     #fcfbf7;              /* 纸的颜色：暖白，照参考图的对话框取的 */
+  --t-paper-hi:  #fdfbf4;              /* 纸的高光（左上） */
+  --t-paper-lo:  #eee8da;              /* 纸的暗部（右下） */
+  --t-grain:     rgba(120,105,80,.045);/* 纸纹深浅 */
+  --t-edge:      #7a6795;              /* 内圈细线：蓝紫，和写字页那张对话框同色 */
+  --t-edge-w:    2px;                  /* 内圈细线粗细 */
+  --t-pink:      #e1bad0;              /* 中圈粗框：浅粉紫（照参考图取的） */
+  --t-dark:      #a18c9b;              /* 最外圈：一条暗紫灰边，边框才立得住 */
+  --t-ink:       #5c4a72;              /* 纸上打字/写下的字：蓝紫 */
+  --t-crack:     #3a3228;              /* 裂痕颜色 */
+  --t-fringe:    #fffdf4;              /* 裂痕毛边（白芯） */
+  --t-crack-w:   6.4px;                /* 裂痕粗细 */
+  --t-fringe-w:  16px;                 /* 毛边粗细 */
+
+  --t-paper-w:   min(560px, 82vw);     /* 纸宽：一整条，和参考图一样横过来 */
+  --t-paper-h:   108px;                /* 纸高：一开始只放得下一行字，写多了往下长 */
+  --t-radius:    7px;                  /* 四角半圆角（像素风的小圆角） */
+
+  --t-fall-time: 1.15s;                /* 掉下去要多久 */
+}
+
+/* ============ 覆盖层：盖住整个页面，撕完关掉 ============ */
+.tear-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  /* 和全站用同一张背景图（本文件在 tear/ 下，所以路径要退一级） */
+  background-color: #fec9d8;
+  background-image: url("../img/lobby-bg.jpg");
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: cover;
+  image-rendering: pixelated;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;            /* 手机上拖的时候不要跟着滚屏 */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 唯一的退路：左上角 */
+.tear-back {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink, #2b2823);
+  font: var(--f-small, 13px) / 1.8 "Ark Pixel", "Courier New", monospace;
+  text-shadow: 2px 2px 0 rgba(255, 255, 255, .5);   /* 压在粉色天空上才看得清 */
+  cursor: pointer;
+}
+
+/* 纸下面那个「写完了」按钮（原来样式写死在 JS 里，挪到这里好改） */
+.tear-done {
+  font-family: inherit;
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  padding: 10px 26px;
+  background: rgba(255, 240, 245, .8);   /* 80% 不透明，和门厅按钮一致 */
+  color: var(--ink, #2b2823);
+  border: 4px solid var(--ink, #2b2823);
+  border-radius: var(--radius, 0px);
+  box-shadow: 4px 4px 0 var(--ink, #2b2823);
+  cursor: pointer;
+  transition: border-color .2s, color .2s, background-color .2s, box-shadow .2s;
+}
+.tear-done:hover {
+  border-color: var(--accent, #a85f2a);
+  color: var(--accent, #a85f2a);
+  background: rgba(255, 240, 245, .95);
+}
+.tear-done:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--ink, #2b2823);
+}
+
+/* ============ 舞台：只占位，不画东西，碎块都挂在它下面 ============ */
+.tear-paper {
+  position: relative;
+  width: var(--t-paper-w);
+  height: var(--t-paper-h);
+}
+
+/* ============ 碎块：每一块都是一整张纸，只是被裁成自己那一块 ============ */
+.tear-piece-wrap {
+  position: absolute;
+  inset: 0;
+  /* 悬浮感：一块硬阴影（像素风）+ 一层很淡的大影（让纸离开背景） */
+  filter: drop-shadow(8px 8px 0 rgba(92, 74, 114, .18))
+          drop-shadow(0 18px 26px rgba(92, 74, 114, .16));
+  transition: transform .5s cubic-bezier(.2,1.5,.4,1);
+}
+.tear-piece-wrap.is-falling {
+  transition: transform var(--t-fall-time) cubic-bezier(.5,0,.85,.35);
+}
+
+.tear-piece {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+
+  /* 边框照参考图画成像素台阶：外 2px 暗紫灰 → 6px 浅粉紫 → 4px 蓝紫细线，
+     一共 12px。四角不是圆弧，是 2 级 2px 的台阶 —— 像素画里的"圆角"就是这么切的。
+     整圈边框是一张 40×40 的 SVG，用 border-image 九宫格拉伸：
+     四角原样贴上去，四条直边中间那一段无限延长，所以纸变宽变高都不会变形。 */
+  border: 12px solid transparent;
+  padding: 0;
+  border-radius: 0;
+  background: var(--t-paper);
+  background-clip: padding-box;      /* 白纸只铺到边框里侧，台阶切掉的地方才透出背景 */
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath fill='%23a18c9b' fill-rule='evenodd' d='M 4 0 L 36 0 L 36 2 L 38 2 L 38 4 L 40 4 L 40 36 L 38 36 L 38 38 L 36 38 L 36 40 L 4 40 L 4 38 L 2 38 L 2 36 L 0 36 L 0 4 L 2 4 L 2 2 L 4 2 L 4 0 Z M 6 2 L 34 2 L 34 4 L 36 4 L 36 6 L 38 6 L 38 34 L 36 34 L 36 36 L 34 36 L 34 38 L 6 38 L 6 36 L 4 36 L 4 34 L 2 34 L 2 6 L 4 6 L 4 4 L 6 4 L 6 2 Z'/%3E%3Cpath fill='%23e1bad0' fill-rule='evenodd' d='M 6 2 L 34 2 L 34 4 L 36 4 L 36 6 L 38 6 L 38 34 L 36 34 L 36 36 L 34 36 L 34 38 L 6 38 L 6 36 L 4 36 L 4 34 L 2 34 L 2 6 L 4 6 L 4 4 L 6 4 L 6 2 Z M 12 8 L 28 8 L 28 10 L 30 10 L 30 12 L 32 12 L 32 28 L 30 28 L 30 30 L 28 30 L 28 32 L 12 32 L 12 30 L 10 30 L 10 28 L 8 28 L 8 12 L 10 12 L 10 10 L 12 10 L 12 8 Z'/%3E%3Cpath fill='%237a6795' fill-rule='evenodd' d='M 12 8 L 28 8 L 28 10 L 30 10 L 30 12 L 32 12 L 32 28 L 30 28 L 30 30 L 28 30 L 28 32 L 12 32 L 12 30 L 10 30 L 10 28 L 8 28 L 8 12 L 10 12 L 10 10 L 12 10 L 12 8 Z M 12 12 L 28 12 L 28 28 L 12 28 Z'/%3E%3C/svg%3E") 12 / 12px / 0 stretch;
+}
+
+/* 撕开那一下的抖动 */
+.tear-piece.is-rip { animation: tearRipShake .28s ease-out; }
+@keyframes tearRipShake {
+  0%   { transform: translate(0,0) rotate(0deg); }
+  18%  { transform: translate(-4px, 1.5px) rotate(-.8deg); }
+  42%  { transform: translate(4px, -1.5px) rotate(.8deg); }
+  68%  { transform: translate(-2px, .8px) rotate(-.4deg); }
+  100% { transform: translate(0,0) rotate(0deg); }
+}
+
+/* 写字的地方 和 撕开后的字 —— 两边所有数值必须一模一样，字才不会错位 */
+.tear-draft,
+.tear-piece-text {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 32px 24px 8px;       /* 上多下少：字形本身偏上 7px，这样压下来才在纸的正中 */
+  border: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--t-ink, #5c4a72);
+  font: var(--f-body, 16px) / 1.8 "Ark Pixel", "Courier New", monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: center;           /* 打出来的字在纸里居中 */
+  overflow-y: auto;
+  scrollbar-width: none;        /* 藏掉滚动条，两边的字宽才完全一致 */
+}
+.tear-draft::-webkit-scrollbar,
+.tear-piece-text::-webkit-scrollbar { display: none; }
+
+.tear-draft {
+  z-index: 3;
+  resize: none;
+  outline: none;
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.tear-draft::placeholder { color: var(--t-edge, #7a6795); opacity: .6; }
+
+/* 碎块自己身上多了 12px 的像素边框，
+   这 12px 会把里面的字整体往里挤。
+   这里往外补 12px，碎块里的字才和原来那张纸上的位置分毫不差。 */
+.tear-piece-text {
+  inset: -12px;
+}
+
+/* 每一块自己带着所有撕痕，裁到哪儿就露出哪儿的毛边 */
+.tear-piece-cracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* 正在拖的那道裂痕，画在最上面 */
+.tear-crack {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .2s ease;
+  z-index: 4;
+}
+.tear-crack.is-on { opacity: 1; }
+
+/* ============ 纸下面的一行字 ============ */
+.tear-hint {
+  margin: 0;
+  min-height: 1.8em;            /* 留出高度，文字换了纸也不会跳 */
+  color: var(--ink, #2b2823);
+  font: var(--f-small, 13px) / 1.8 "Ark Pixel", "Courier New", monospace;
+  text-align: center;
+  text-shadow: 2px 2px 0 rgba(255, 255, 255, .5);   /* 压在粉色天空上才看得清 */
+}

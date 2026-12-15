@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一封信 · 信条</title>
+<link rel="preload" href="fonts/ark-12px-zh.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* 只属于分享读信页的几条样式，不动 B 的 style.css */
+  .read-err { max-width: 640px; padding: 40px 24px; }
+  .read-err h1 { margin: 0 0 16px; font-size: 36px; font-weight: normal; line-height: 1.4; color: var(--ink); }
+  .read-err p { margin: 0 0 24px; font-size: 12px; line-height: 1.8; color: var(--ink-soft); }
+  .read-err a.btn-plain { display: inline-block; text-decoration: none; }
+
+  /* 信纸末尾：分享来源说明 + 两个动作。信纸里原来没有这块 */
+  .read-share { margin-top: 24px; padding-top: 16px; border-top: 4px solid #FBDCE7; }
+  .read-share-note { margin: 0 0 16px; font-size: 12px; line-height: 1.8; color: #AB5870; }
+  .read-share-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+  .read-share-actions .btn-primary,
+  .read-share-actions .btn-plain { font-size: 12px; min-height: 44px; padding: 8px 16px; }
+  .read-share-actions button:disabled { opacity: .55; cursor: default; }
+  .read-msg { margin: 12px 0 0; font-size: 12px; line-height: 1.8; color: #CA3064; }
+  .read-msg[hidden] { display: none; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a class="nav-link" href="home.html">门厅</a>
+  <a class="nav-link" href="mailbox.html">信箱</a>
+</nav>
+
+<!-- 链接坏了 / 没带参数 -->
+<main class="read-err" id="read-error" hidden>
+  <h1>这封信没寄到</h1>
+  <p>链接不完整或已损坏，请让发信人重新分享一次。</p>
+  <a class="btn-plain" href="home.html">回门厅</a>
+</main>
+
+<!-- 拆信层：复用 mailbox.html 那套信封 + 信纸抽出动效（样式都在 style.css） -->
+<div id="env-mask" class="env-mask" hidden>
+  <canvas id="env-hearts" class="env-hearts" aria-hidden="true"></canvas>
+  <div class="env-stage" id="env-stage">
+    <div class="env is-locked" id="env" role="button" tabindex="0" aria-label="信封">
+      <div class="env-fold"></div>
+      <div class="env-flap"></div>
+      <div class="env-seal"></div>
+      <div class="env-stamp"></div>
+      <div class="env-post"><b id="env-year"></b><i></i><b id="env-md"></b></div>
+      <div class="env-face">
+        <span class="env-to" id="env-to"></span>
+        <span class="env-when" id="env-when"></span>
+      </div>
+    </div>
+
+    <p class="env-hint" id="env-hint">这封信通过链接分享给你，点信封拆开</p>
+
+    <div class="env-paper-wrap" id="env-paper-wrap">
+      <article class="env-paper">
+        <p class="env-letter-to" id="env-letter-to"></p>
+        <div class="env-letter-body" id="env-letter-body"></div>
+        <p class="env-letter-sign"><span id="env-letter-sign"></span><span id="env-letter-date"></span></p>
+
+        <div class="read-share">
+          <p class="read-share-note" id="read-note"></p>
+          <div class="read-share-actions">
+            <button class="btn-plain" type="button" id="btn-skip">只看不存</button>
+            <button class="btn-primary" type="button" id="btn-save">保存到我的信箱</button>
+          </div>
+          <p class="read-msg" id="read-msg" hidden></p>
+        </div>
+      </article>
+    </div>
+
+    <p class="env-letter-hint">点空白处 或 按 Esc 收起</p>
+  </div>
+</div>
+
+<script src="store.js"></script>
+<script src="lib/lz-string.min.js"></script>
+<script src="share.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var errEl = document.getElementById('read-error');
+  var envMask = document.getElementById('env-mask');
+  var envStage = document.getElementById('env-stage');
+  var env = document.getElementById('env');
+  var envTo = document.getElementById('env-to');
+  var envWhen = document.getElementById('env-when');
+  var envYear = document.getElementById('env-year');
+  var envMd = document.getElementById('env-md');
+  var envHint = document.getElementById('env-hint');
+  var envLetterTo = document.getElementById('env-letter-to');
+  var envLetterBody = document.getElementById('env-letter-body');
+  var envLetterSign = document.getElementById('env-letter-sign');
+  var envLetterDate = document.getElementById('env-letter-date');
+  var msgEl = document.getElementById('read-msg');
+  var btnSave = document.getElementById('btn-save');
+  var btnSkip = document.getElementById('btn-skip');
+
+  var data = Share.readSharedLetter();
+  if (!data) {
+    errEl.hidden = false;
+    return;
+  }
+
+  /* ---------- 像素爱心飘落（和 mailbox.html 同一套节奏） ---------- */
+  var heartCanvas = document.getElementById('env-hearts');
+  var heartCtx = heartCanvas.getContext('2d');
+  var heartRaf = null;
+  var heartTimer = null;
+  var hearts = [];
+  var heartW = 0;
+  var heartH = 0;
+  var heartSprites = null;
+  var heartReduced = !!window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var HEART_PIXELS = [
+    '011000110',
+    '111101111',
+    '111111111',
+    '111111111',
+    '011111110',
+    '001111100',
+    '000111000',
+    '000010000'
+  ];
+  var HEART_COLORS = ['#FEF0F4', '#FBDCE7', '#F5BFD3', '#EFA0B8', '#E1628D'];
+
+  function buildHeartSprites() {
+    if (heartSprites) { return; }
+    heartSprites = HEART_COLORS.map(function (color) {
+      var c = document.createElement('canvas');
+      c.width = 9;
+      c.height = 8;
+      var cx = c.getContext('2d');
+      cx.fillStyle = color;
+      for (var y = 0; y < HEART_PIXELS.length; y++) {
+        for (var x = 0; x < 9; x++) {
+          if (HEART_PIXELS[y].charAt(x) === '1') { cx.fillRect(x, y, 1, 1); }
+        }
+      }
+      return c;
+    });
+  }
+
+  function sizeHeartCanvas() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    heartW = window.innerWidth;
+    heartH = window.innerHeight;
+    heartCanvas.width = Math.floor(heartW * dpr);
+    heartCanvas.height = Math.floor(heartH * dpr);
+    heartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    heartCtx.imageSmoothingEnabled = false;
+  }
+
+  function makeHeart() {
+    var scale = 1 + Math.floor(Math.random() * 3);
+    return {
+      x: Math.random() * Math.max(1, heartW - 27),
+      y: -40 - Math.random() * 90,
+      size: 9 * scale,
+      vy: 0.55 + Math.random() * 1.1,
+      sway: Math.random() * Math.PI * 2,
+      swaySpd: 0.012 + Math.random() * 0.02,
+      alpha: 0.5 + Math.random() * 0.45,
+      colorIdx: Math.floor(Math.random() * HEART_COLORS.length)
+    };
+  }
+
+  function heartLoop() {
+    heartCtx.clearRect(0, 0, heartW, heartH);
+    heartCtx.imageSmoothingEnabled = false;
+
+    if (hearts.length < 34 && Math.random() < 0.28) {
+      hearts.push(makeHeart());
+    }
+
+    for (var i = hearts.length - 1; i >= 0; i--) {
+      var h = hearts[i];
+      h.sway += h.swaySpd;
+      h.x += Math.sin(h.sway) * 0.5;
+      h.y += h.vy;
+
+      if (h.y > heartH + 40) { hearts.splice(i, 1); continue; }
+
+      var alpha = h.alpha;
+      if (h.y > heartH - 70) { alpha *= Math.max(0, (heartH - h.y) / 70); }
+      heartCtx.globalAlpha = alpha;
+      heartCtx.drawImage(
+        heartSprites[h.colorIdx],
+        Math.round(h.x),
+        Math.round(h.y),
+        h.size,
+        Math.round(h.size * 8 / 9)
+      );
+    }
+    heartCtx.globalAlpha = 1;
+    heartRaf = requestAnimationFrame(heartLoop);
+  }
+
+  function startHearts() {
+    if (heartReduced) { return; }
+    buildHeartSprites();
+    sizeHeartCanvas();
+    hearts = [];
+    for (var i = 0; i < 10; i++) {
+      var h = makeHeart();
+      h.y = Math.random() * heartH * 0.45;
+      hearts.push(h);
+    }
+    if (!heartRaf) { heartRaf = requestAnimationFrame(heartLoop); }
+  }
+
+  function stopHearts() {
+    if (heartTimer) { clearTimeout(heartTimer); heartTimer = null; }
+    if (heartRaf) { cancelAnimationFrame(heartRaf); heartRaf = null; }
+    hearts = [];
+    if (heartW > 0) { heartCtx.clearRect(0, 0, heartW, heartH); }
+  }
+
+  /* ---------- 日期显示 ---------- */
+  function fmtCnDate(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    if (!m) { return s || ''; }
+    return m[1] + ' 年 ' + Number(m[2]) + ' 月 ' + Number(m[3]) + ' 日';
+  }
+
+  function fmtMd(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    return m ? (m[2] + '·' + m[3]) : (s || '');
+  }
+
+  /* ---------- 把链接里的信填进信封与信纸 ---------- */
+  var toName = data.to || '未来的自己';
+
+  envTo.textContent = toName;
+  envWhen.textContent = data.openAt + ' 开封';
+  envYear.textContent = data.openAt.split('-')[0] || '';
+  envMd.textContent = fmtMd(data.openAt);
+  env.setAttribute('aria-label', '信封，收信人 ' + toName + '，' + data.openAt + ' 开封');
+
+  envLetterTo.textContent = 'To ' + toName + '：';
+
+  /* 正文：按原换行拆成一行一个 span，拆开时逐行淡入上移（和 mailbox.html 一致） */
+  var lines = (data.text || '').split('\n');
+  var lastDelay = 1150;
+  for (var li = 0; li < lines.length; li++) {
+    var line = document.createElement('span');
+    line.className = 'env-line';
+    line.textContent = lines[li] === '' ? '\u00a0' : lines[li];
+    lastDelay = 1150 + Math.min(li, 16) * 110;
+    line.style.animationDelay = lastDelay + 'ms';
+    envLetterBody.appendChild(line);
+  }
+
+  envLetterSign.textContent = '落款人：' + (data.from || '我');
+  envLetterSign.parentNode.style.animationDelay = (lastDelay + 220) + 'ms';
+  envLetterDate.textContent = fmtCnDate(data.createdAt);
+
+  document.getElementById('read-note').textContent =
+    '通过链接分享 · 原定 ' + data.openAt + ' 可打开，链接本身不受到期时间限制';
+
+  /* ---------- 拆信 ---------- */
+  var opened = false;
+
+  function doOpen() {
+    if (opened) { return; }
+    opened = true;
+    env.classList.remove('is-locked');       /* 封条碎 → 翻盖翻开 → 信纸抽出（时间差由 CSS 排） */
+    envMask.classList.add('is-open');
+    stopHearts();
+    heartTimer = setTimeout(function () {
+      heartTimer = null;
+      if (envMask.classList.contains('is-open')) { startHearts(); }
+    }, 1000);
+  }
+
+  env.addEventListener('click', doOpen);
+  env.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      doOpen();
+    }
+  });
+
+  /* 收起 = 离开这一页（只看不存） */
+  function leave() {
+    location.href = 'home.html';
+  }
+
+  envMask.addEventListener('click', function (e) {
+    if (e.target === envMask || e.target === envStage) { leave(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { leave(); }
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (heartRaf) { cancelAnimationFrame(heartRaf); heartRaf = null; }
+    } else if (opened && envMask.classList.contains('is-open') && !heartRaf && !heartReduced) {
+      sizeHeartCanvas();
+      heartRaf = requestAnimationFrame(heartLoop);
+    }
+  });
+
+  window.addEventListener('resize', function () {
+    if (opened) { sizeHeartCanvas(); }
+  });
+
+  /* ---------- 保存到我的信箱 ---------- */
+  function showMsg(text) {
+    msgEl.textContent = text;
+    msgEl.hidden = false;
+  }
+
+  function stripQuery() {
+    /* 保存后把 ?letter= 从地址栏去掉，刷新不会重复导入 */
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// 下可能不允许，忽略 */ }
+  }
+
+  function markSaved(text) {
+    btnSave.disabled = true;
+    btnSave.textContent = '已存入你的信箱';
+    btnSkip.textContent = '去信箱看看';
+    btnSkip.dataset.go = '1';
+    showMsg(text);
+    stripQuery();
+  }
+
+  if (Share.findDuplicate(data)) {
+    btnSave.disabled = true;
+    btnSave.textContent = '已在你的信箱里';
+    btnSkip.textContent = '去信箱看看';
+    btnSkip.dataset.go = '1';
+    showMsg('这封信已经在你的信箱里了，去信箱看看吧。');
+  }
+
+  btnSave.addEventListener('click', function () {
+    var res = Share.saveToMailbox(data);
+    if (res.ok) {
+      markSaved('已存入这台电脑的浏览器信箱，可以回信箱等它到期。');
+      return;
+    }
+    if (res.reason === 'duplicate') {
+      btnSave.disabled = true;
+      btnSave.textContent = '已在你的信箱里';
+      showMsg('这封信已经在你的信箱里了。');
+      return;
+    }
+    if (res.reason === 'storage') {
+      showMsg('保存失败：浏览器存储已满或不可用。');
+      return;
+    }
+    showMsg('保存失败：页面组件没加载完整，请刷新再试。');
+  });
+
+  btnSkip.addEventListener('click', function () {
+    if (btnSkip.dataset.go === '1') {
+      location.href = 'mailbox.html';
+    } else {
+      leave();
+    }
+  });
+
+  /* 显示信封层 */
+  envMask.hidden = false;
+  env.focus();
+})();
+</script>
+
+</body>
+</html>
