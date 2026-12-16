@@ -219,7 +219,7 @@
     draft = null;
     buildPaper();
     state = 'ready';
-    hint.textContent = '按住鼠标划过去，把这张纸撕开。';
+    hint.textContent = '划三次，把这张纸撕碎！';
   }
 
   /* ================= 撕 ================= */

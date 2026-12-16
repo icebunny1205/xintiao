@@ -18,7 +18,7 @@
     padding: 4px 12px;
     color: #CA3064;
     background: #FEF0F4;
-    border: 4px solid #CA3064;
+    border: 4px solid transparent;   /* 12/16：去粗框，留 4px 透明边保持尺寸 */
     border-radius: 0;
     cursor: pointer;
     white-space: nowrap;
@@ -52,18 +52,18 @@
   #share-toast[hidden] { display: none; }
 </style>
 </head>
-<body>
+<body class="page-mailbox">
 
-<nav class="nav">
+<nav class="nav" id="site-nav">
   <a class="nav-link" href="home.html">门厅</a>
   <a class="nav-link is-current" href="mailbox.html">信箱</a>
 </nav>
 
-<main class="mailbox-wrap">
+<main class="mailbox-wrap" id="mailbox-main">
   <div class="mb-head">
     <div class="mb-head-left">
       <h1 class="mailbox-title">我的信箱</h1>
-      <p class="mailbox-sub">信只存在这台电脑的浏览器里，我们看不到</p>
+      <p class="mailbox-sub"></p>
     </div>
     <span class="mb-count" id="mail-count">共 0 封</span>
   </div>
@@ -74,31 +74,66 @@
   <div id="empty-tip" class="mailbox-empty" hidden>
     <div class="empty-icon" aria-hidden="true"></div>
     <p class="empty-title">信箱是空的</p>
-    <p class="empty-note">有些话，还没写。<br>要不要现在写一封？</p>
+    <p class="empty-note"><br>要不要现在写一封？</p>
     <a class="btn-primary" href="write.html">去写第一封</a>
-    <p class="empty-foot">信封会在这里等你回来</p>
+    <p class="empty-foot"></p>
   </div>
 
   <div id="letter-list"></div>
 </main>
 
 <!-- 拆信层：点任意卡片浮出信封（封着 / 提前拆确认 / 回收确认 / 信纸拆开） -->
-<div id="env-mask" class="env-mask" hidden>
+<div id="env-mask" class="env-mask" role="dialog" aria-modal="true" aria-label="拆信" hidden>
   <!-- 拆开时飘下来的像素爱心（12/15d 加，画布不吃点击） -->
   <canvas id="env-hearts" class="env-hearts" aria-hidden="true"></canvas>
   <div class="env-stage" id="env-stage">
     <div class="env is-locked" id="env" role="button" tabindex="0" aria-label="信封">
-      <div class="env-fold"></div>
-      <div class="env-flap"></div>
-      <div class="env-seal"></div>
-      <div class="env-stamp"></div>
-      <div class="env-post"><b id="env-year"></b><i></i><b id="env-md"></b></div>
-      <div class="env-face">
-        <span class="env-to" id="env-to"></span>
-        <span class="env-when" id="env-when"></span>
+      <!-- 12/15h：两张像素原图做固定底图（同画布 960×668、主体等宽、底边对齐）。
+           原图写死的标题 / 日期 / 信纸横线已从底图擦掉，这里只叠动态字，不用 CSS/SVG 画信封。 -->
+      <img class="env-art env-art--closed" src="img/env-envelope-closed.png" alt="" width="960" height="668" draggable="false">
+
+      <!-- 12/16 五段拆信动效（外观仍是当前闭合 / 打开图片信封）：
+           封蜡心碎 → 三角翻盖 3D 翻开 → 整张信纸弹出 → 字逐行浮现 → 爱心飘落。
+           rig 三层是从 env-envelope-closed.png 原像素拆出来的（静置叠回去和原图一致），
+           开信时由 style.css 里的 .page-mailbox 规则接管；原来的 env-open 滑出卡已取消。 -->
+      <div class="env-rig" aria-hidden="true">
+        <img class="env-art env-under" src="img/env-open-back.png" alt="" width="960" height="668" draggable="false">
+        <img class="env-art env-body" src="img/env-closed-body.png" alt="" width="960" height="668" draggable="false">
+        <img class="env-art env-flap-img" src="img/env-closed-flap.png" alt="" width="960" height="668" draggable="false">
+        <img class="env-seal-heart" src="img/env-seal-heart.png" alt="" width="51" height="52" draggable="false">
+      </div>
+
+      <!-- 动态文字层：标题「♥ 收信人 ♥」与右下日期「♥ 年 · 月 · 日 ♥」，两态位置由 .is-locked 控制 -->
+      <div class="env-overlay">
+        <div class="env-title-line">
+          <i class="env-heart env-heart--title" aria-hidden="true"></i>
+          <span class="env-to" id="env-to"></span>
+          <i class="env-heart env-heart--title" aria-hidden="true"></i>
+        </div>
+
+        <div class="env-post">
+          <i class="env-heart env-heart--date" aria-hidden="true"></i>
+          <span class="env-date-num"><b id="env-year"></b><i class="env-date-dot" aria-hidden="true"></i><b id="env-md"></b></span>
+          <i class="env-heart env-heart--date" aria-hidden="true"></i>
+        </div>
+
+        <!-- 旧版「YYYY 年 MM 月 DD 日 开封」小字：节点与绑定留着，界面不再显示 -->
+        <span class="env-when" id="env-when" hidden></span>
       </div>
     </div>
 
+    <!-- 整封信任在拆信层里（fixed 居中）：拆开约 0.9 秒后从信封中间弹出，整封信完整显示 -->
+    <div class="env-paper-wrap" id="env-paper-wrap">
+      <article class="env-paper" id="env-paper" tabindex="-1" aria-label="信纸">
+        <p class="env-letter-to" id="env-letter-to"></p>
+        <div class="env-letter-body" id="env-letter-body"></div>
+        <p class="env-letter-sign"><span id="env-letter-sign"></span><span id="env-letter-date"></span></p>
+      </article>
+    </div>
+
+    <!-- 12/15h：信封下的控件都装进固定高度的槽里（含已隐藏的提示 / 按钮 / 回收），
+         这样封着 ⇄ 打开切换时舞台高度不变，信封不会上下跳 -->
+    <div class="env-controls" id="env-controls">
     <p class="env-hint" id="env-hint"></p>
 
     <div class="env-actions" id="env-actions">
@@ -107,9 +142,9 @@
     </div>
 
     <!-- 提前拆的二次确认（未到期才出现） -->
-    <div class="env-confirm" id="env-confirm" hidden>
-      <h3>真的现在就拆吗？</h3>
-      <p class="env-warn">还没到日子。提前拆开的信不会记成「已拆」，<br>回到信箱还是封着的样子。</p>
+    <div class="env-confirm" id="env-confirm" role="alertdialog" aria-modal="true" aria-labelledby="env-confirm-title" aria-describedby="env-confirm-desc" hidden>
+      <h3 id="env-confirm-title">真的现在就拆吗？</h3>
+      <p class="env-warn" id="env-confirm-desc">还没到日子。提前拆开的信不会记成「已拆」，<br>回到信箱还是封着的样子。</p>
       <div class="env-confirm-actions">
         <button class="btn-plain" type="button" id="env-confirm-cancel">先留着</button>
         <button class="btn-primary" type="button" id="env-confirm-ok">确定拆开</button>
@@ -117,9 +152,9 @@
     </div>
 
     <!-- 回收确认（从拆信层进入） -->
-    <div class="env-confirm" id="recycle-confirm" hidden>
-      <h3>确定回收这封信？</h3>
-      <p class="env-warn">回收之后这封信就没了，找不回来。</p>
+    <div class="env-confirm" id="recycle-confirm" role="alertdialog" aria-modal="true" aria-labelledby="recycle-confirm-title" aria-describedby="recycle-confirm-desc" hidden>
+      <h3 id="recycle-confirm-title">确定回收这封信？</h3>
+      <p class="env-warn" id="recycle-confirm-desc">回收之后这封信就没了，找不回来。</p>
       <div class="env-confirm-actions">
         <button class="btn-plain" type="button" id="recycle-cancel">先留着</button>
         <button class="btn-primary" type="button" id="recycle-ok">回收</button>
@@ -128,18 +163,10 @@
 
     <button class="env-recycle" type="button" id="env-recycle">回收这封信</button>
 
-    <!-- 信纸（拆开态）：最浅一档粉，从深信封里浮上来 -->
-    <div class="env-paper-wrap" id="env-paper-wrap">
-      <article class="env-paper">
-        <p class="env-letter-to" id="env-letter-to"></p>
-        <div class="env-letter-body" id="env-letter-body"></div>
-        <p class="env-letter-sign"><span id="env-letter-sign"></span><span id="env-letter-date"></span></p>
-
-        <!-- 方案A：拆开后才能分享（信纸里，跟落款同一列） -->
-        <div class="env-share-row" id="env-share-row">
-          <button class="env-share-btn" type="button" id="env-share-btn">分享这封信</button>
-        </div>
-      </article>
+    <!-- 方案A：拆开后才能分享（放在 stage 层，避开信纸卡的 transform 包含块） -->
+    <div class="env-share-row" id="env-share-row">
+      <button class="env-share-btn" type="button" id="env-share-btn">分享这封信</button>
+    </div>
     </div>
 
     <p class="env-letter-hint">点空白处 或 按 Esc 收回</p>
@@ -147,11 +174,11 @@
 </div>
 
 <!-- 分享面板：点信纸里的「分享这封信」才出现（z-index 压在拆信层 300 上面） -->
-<div id="share-mask" class="panel-mask" style="display: none; z-index: 400;">
+<div id="share-mask" class="panel-mask" role="dialog" aria-modal="true" aria-labelledby="share-title" style="display: none; z-index: 400;">
   <div class="panel">
-    <h2>分享这封信</h2>
+    <h2 id="share-title">分享这封信</h2>
     <p class="share-note">对方点开链接就能看到这封信。链接不要发到公开群里。</p>
-    <input type="text" id="share-url" readonly>
+    <input type="text" id="share-url" readonly aria-label="分享链接">
     <p id="share-warn" class="share-note" hidden>链接较长，微信/短信可能发不全，建议改用「复制正文」。</p>
     <div class="panel-actions">
       <button id="share-close" class="btn-plain" type="button">关闭</button>
@@ -242,6 +269,76 @@
   var envLetterBody = document.getElementById("env-letter-body");
   var envLetterSign = document.getElementById("env-letter-sign");
   var envLetterDate = document.getElementById("env-letter-date");
+
+  /* ---------- 弹层：对话框语义 + 背景 inert + 焦点圈在弹层里 ----------
+     envMask / shareMask 自己带 role="dialog" aria-modal="true"；
+     打开时把背后的 nav / main 设 inert，分享面板打开时再把拆信层也设 inert。
+     最上层弹层变了，Tab 只在那一层可见的可聚焦元素之间绕，不跑回背后的页面。 */
+  var siteNav = document.getElementById("site-nav");
+  var mailboxMain = document.getElementById("mailbox-main");
+  var envPaper = document.getElementById("env-paper");
+  var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function setInert(el, on) {
+    if (!el) { return; }
+    if (on) { el.setAttribute("inert", ""); } else { el.removeAttribute("inert"); }
+  }
+
+  function syncPageInert() {
+    var envOpen = !envMask.hidden;
+    var shareOpen = !!shareMask && shareMask.style.display !== "none";
+    setInert(siteNav, envOpen);
+    setInert(mailboxMain, envOpen);
+    setInert(envMask, envOpen && shareOpen);
+  }
+
+  function isShown(el) {
+    if (!el || el.hidden || el.closest("[hidden]")) { return false; }
+    var cs = window.getComputedStyle(el);
+    return cs.display !== "none" && cs.visibility !== "hidden" && el.getClientRects().length > 0;
+  }
+
+  function focusablesIn(root) {
+    var nodes = root.querySelectorAll(FOCUSABLE);
+    var out = [];
+    for (var i = 0; i < nodes.length; i++) {
+      if (isShown(nodes[i])) { out.push(nodes[i]); }
+    }
+    return out;
+  }
+
+  /* 当前该被焦点圈住的那一层：分享面板 > 回收确认 > 提前拆确认 > 整个拆信层 */
+  function topLayer() {
+    if (shareMask && shareMask.style.display !== "none") { return shareMask; }
+    if (envMask.hidden) { return null; }
+    if (!recycleConfirm.hidden) { return recycleConfirm; }
+    if (!envConfirm.hidden) { return envConfirm; }
+    return envMask;
+  }
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Tab") { return; }
+    var root = topLayer();
+    if (!root) { return; }
+    var items = focusablesIn(root);
+    if (!items.length) { e.preventDefault(); return; }
+    var first = items[0];
+    var last = items[items.length - 1];
+    var active = document.activeElement;
+    var idx = items.indexOf(active);
+    if (idx === -1) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+      return;
+    }
+    if (e.shiftKey && active === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
 
   /* ---------- 拆信动效：像素爱心飘落（Canvas，参考站同款节奏） ----------
      心是 9×8 的像素格子预渲染成小图再整数倍放大（1×/2×/3×），不旋转只左右飘，
@@ -368,7 +465,6 @@
   function buildCard(letter, index) {
     var info = dayInfo(letter);
     var toName = letter.to || "未来的自己";
-    var oneLine = (letter.text || "").replace(/\s+/g, " ").trim();
 
     var card = document.createElement("article");
     card.className = "letter";
@@ -390,7 +486,7 @@
     to.textContent = toName;
 
     if (index === 0) {
-      /* 首封 = 2×2 大卡：01 编号 + 封条 / 收信人 + 正文首句 / 徽标 + 日期 */
+      /* 首封 = 2×2 大卡：01 编号 + 封条 / 收信人（不露正文）/ 状态 + 日期 */
       var top = document.createElement("div");
       top.className = "letter-top";
       var idx = document.createElement("span");
@@ -401,11 +497,7 @@
 
       var mid = document.createElement("div");
       mid.className = "letter-mid";
-      var first = document.createElement("p");
-      first.className = "letter-first";
-      first.textContent = oneLine || "（这封信里没有写字）";
       mid.appendChild(to);
-      mid.appendChild(first);
 
       card.appendChild(top);
       card.appendChild(mid);
@@ -489,8 +581,9 @@
     /* 信纸三段：抬头 / 正文（原样保留换行）/ 落款（写信那天） */
     envLetterTo.textContent = "To " + toName + "：";
 
-    /* 正文：按原换行拆成「一行一个 span」，拆开时逐行淡入上移（参考站节奏）。
-       空行塞一个不换行空格占住行高；超过 16 行后面的不再往后拖，总时长封顶。 */
+    /* 正文：按原换行拆成「一行一个 span」。
+       五段节奏（12/15d 同款）：封蜡 0–0.4s 碎 → 翻盖 0.36–1.06s 翻开 →
+       信纸 0.9s 起弹出 → 抬头 1.05s 先在 → 正文每行错开 110ms（超过 16 行不再往后拖）→ 落款最后。 */
     envLetterBody.innerHTML = "";
     var lines = (letter.text || "").split("\n");
     var lastDelay = 1150;
@@ -512,9 +605,12 @@
   function resetEnvelopeState() {
     stopHearts();
     env.classList.add("is-locked");
+    env.setAttribute("role", "button");
+    env.setAttribute("tabindex", "0");
     envMask.classList.remove("is-open");
     envMask.classList.remove("is-recycling");
     envMask.classList.remove("is-confirming");
+    envMask.classList.remove("is-settled");   /* 取消回收后直接回到信纸终态，不重播弹出 */
     envConfirm.hidden = true;
     recycleConfirm.hidden = true;
   }
@@ -526,6 +622,7 @@
     fillEnvelope(letter, info);
     envMask.hidden = false;
     document.body.style.overflow = "hidden";   /* 遮罩期间别让底下的页面滚 */
+    syncPageInert();                           /* 背后 nav / main 不可点也不进 Tab */
     env.focus();
   }
 
@@ -534,20 +631,30 @@
     envMask.hidden = true;
     resetEnvelopeState();
     document.body.style.overflow = "";
+    syncPageInert();
     if (lastFocus && document.body.contains(lastFocus)) { lastFocus.focus(); }
     current = null;
   }
 
-  /* 拆开：封口翻上去、封条消失、信纸浮上来。
+  /* 拆开：闭合底图硬切到打开底图（steps 180–200ms），信纸上的正文逐行出现。
      提前拆不记录任何状态 —— 回到列表还是封着的样子 */
   function doOpen() {
     if (!current) { return; }
     envConfirm.hidden = true;
     envMask.classList.remove("is-confirming");
-    env.classList.remove("is-locked");   /* 封条碎 → 翻盖翻开 → 信纸抽出（时间差由 CSS 延迟排） */
+    env.classList.remove("is-locked");   /* 去掉后 CSS 切到打开底图并淡入信纸正文 */
     envMask.classList.add("is-open");
 
-    /* 爱心等信纸抽出来一点再飘（约 1 秒后），先停掉上一轮，防止连点叠出两套 */
+    /* 拆开后：信封本身不再是按钮，也不留在 Tab 顺序里；焦点交给信纸，长信从头看 */
+    env.removeAttribute("role");
+    env.removeAttribute("tabindex");
+    env.removeAttribute("aria-label");
+    if (envPaper) {
+      envPaper.scrollTop = 0;
+      envPaper.focus();
+    }
+
+    /* 爱心等信纸整个弹出来（约 1 秒）再飘，先停掉上一轮，防止连点叠出两套 */
     stopHearts();
     heartTimer = setTimeout(function () {
       heartTimer = null;
@@ -601,6 +708,8 @@
   function cancelRecycle() {
     recycleConfirm.hidden = true;
     envMask.classList.remove("is-recycling");
+    /* 点「先留着」回到已拆开的样子：信纸与所有字直接到位，不再弹一次 / 再逐行滚一遍 */
+    envMask.classList.add("is-settled");
     envRecycle.focus();
   }
 
@@ -696,6 +805,7 @@
       shareCopy.disabled = false;
     }
     shareMask.style.display = "flex";
+    syncPageInert();          /* 分享面板打开时，拆信层本身也设 inert，Tab 不出面板 */
     if (url) { shareCopy.focus(); } else { shareClose.focus(); }
   }
 
@@ -704,6 +814,7 @@
     shareMask.style.display = "none";
     shareToast.hidden = true;
     if (shareToastTimer) { clearTimeout(shareToastTimer); shareToastTimer = null; }
+    syncPageInert();
     if (restoreFocus !== false && !envMask.hidden) { shareBtn.focus(); }
   }
 

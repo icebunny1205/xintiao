@@ -73,14 +73,13 @@
   padding: 10px 26px;
   background: rgba(255, 240, 245, .8);   /* 80% 不透明，和门厅按钮一致 */
   color: var(--ink, #2b2823);
-  border: 4px solid var(--ink, #2b2823);
+  border: 4px solid transparent;   /* 12/16：去 4px 墨框，留透明边保持尺寸 */
   border-radius: var(--radius, 0px);
   box-shadow: 4px 4px 0 var(--ink, #2b2823);
   cursor: pointer;
-  transition: border-color .2s, color .2s, background-color .2s, box-shadow .2s;
+  transition: color .2s, background-color .2s, box-shadow .2s;
 }
 .tear-done:hover {
-  border-color: var(--accent, #a85f2a);
   color: var(--accent, #a85f2a);
   background: rgba(255, 240, 245, .95);
 }

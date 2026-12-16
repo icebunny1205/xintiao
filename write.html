@@ -125,13 +125,13 @@
 <main class="write-wrap">
   <div class="write-head">
     <h1>写一封信</h1>
-    <span class="field-hint">先写下来，右边补两件小事就能投</span>
+    <span class="field-hint"></span>
   </div>
 
   <div class="write-grid">
     <!-- 左：信纸 -->
     <section class="paper" id="paper" aria-label="信纸">
-      <div class="paper-head"><span>信纸 / 正文</span><span>写给未来的自己</span></div>
+      <div class="paper-head"><span>信纸 </span><span>想要写给谁呢</span></div>
       <textarea id="letter-text" maxlength="8000" placeholder="有些话，写下来就够了……" aria-label="信纸正文"></textarea>
       <!-- 12/13 v2.1：自绘滚动条。原生那条只剩滚动功能（已涂透明），
            看得见的是这一个固定 64px 的像素短块，长度不随信的长短变。 -->
@@ -140,7 +140,7 @@
       </div>
       <div class="paper-foot">
         <span id="char-count" class="char-count">还可以写 8000 字</span>
-        <span>只有这台电脑看得到</span>
+        <span></span>
       </div>
     </section>
 
@@ -149,8 +149,12 @@
       <div class="side-panel">
         <div class="step">
           <p class="step-t"><b>1</b><span>寄给谁（可不填）</span></p>
-          <input type="text" id="recipient" class="input" placeholder="未来的自己" maxlength="20">
-          <span class="field-hint">留空就默认写给自己</span>
+          <div class="inputbox">
+            <input type="text" id="recipient" placeholder=" " aria-label="寄给谁" maxlength="20">
+            <span>寄给谁</span>
+            <i></i>
+          </div>
+          <span class="field-hint">留空默认写给自己</span>
         </div>
 
         <div class="hr"></div>
@@ -165,6 +169,7 @@
           </div>
           <!-- 自绘日历的「牌子」：readonly 是故意的，点了只弹下面那套像素日历 -->
           <input type="text" id="open-date" class="input" readonly placeholder="点这里挑一天" aria-label="自己选一天">
+          <p id="open-preview" class="date-preview" hidden aria-live="polite"></p>
           <p id="date-tip" class="date-tip" hidden>先在上面选一个日期</p>
           <span class="field-hint">选好之后才会真的封口</span>
         </div>
@@ -173,7 +178,11 @@
 
         <div class="step">
           <p class="step-t"><b>3</b><span>落款写谁（可不填）</span></p>
-          <input type="text" id="signer" class="input" placeholder="我" maxlength="20">
+          <div class="inputbox">
+            <input type="text" id="signer" placeholder=" " aria-label="落款人" maxlength="20">
+            <span>落款人</span>
+            <i></i>
+          </div>
           <span class="field-hint">留空就写「我」</span>
         </div>
       </div>
@@ -183,20 +192,21 @@
         <div class="px-progress" aria-hidden="true">
           <i id="px-1"></i><i id="px-2"></i><i id="px-3"></i>
         </div>
-        <p class="progress-note" id="progress-note">先把正文写下来</p>
+        <p class="progress-note" id="progress-note">(1)先把正文写下来</p>
         <p id="save-error" class="save-error" hidden>这封信没存上，浏览器空间可能满了，先把正文复制出来再试。</p>
 
         <div class="side-actions">
           <button id="main-action" class="btn-primary" type="button">封上口，投进去</button>
           <button id="think-again" class="btn-ghost" type="button">再想想</button>
         </div>
+        <p id="think-tip" class="think-tip" role="status" aria-live="polite" hidden></p>
       </div>
     </aside>
   </div>
 </main>
 
 <!-- 投递完成：整屏虚化 + 中间的像素按钮 -->
-<div id="sent-mask" class="sent-mask" hidden>
+<div id="sent-mask" class="sent-mask" role="dialog" aria-modal="true" aria-label="投递完成" hidden>
   <button id="sent-btn" class="sent-btn" type="button" aria-label="去信箱看看">
     <span class="sent-pic">
       <img class="sent-frame" src="img/btn-start.png" alt="投递完成">
@@ -229,15 +239,20 @@
   var body = document.getElementById("letter-text");
   var mainAction = document.getElementById("main-action");
   var thinkAgain = document.getElementById("think-again");
+  var thinkTip = document.getElementById("think-tip");
+  var paperEl = document.getElementById("paper");
   var recipient = document.getElementById("recipient");
   var signer = document.getElementById("signer");
   var openDate = document.getElementById("open-date");
+  var openPreview = document.getElementById("open-preview");
   var dateTip = document.getElementById("date-tip");
   var saveError = document.getElementById("save-error");
   var charCount = document.getElementById("char-count");
   var pickRadio = document.querySelector('input[name="openWhen"][value="pick"]');
   var sentMask = document.getElementById("sent-mask");
   var sentBtn = document.getElementById("sent-btn");
+  var siteNav = document.querySelector(".nav");
+  var writeMain = document.querySelector(".write-wrap");
   var checkCount = document.getElementById("check-count");
   var progressNote = document.getElementById("progress-note");
   var px1 = document.getElementById("px-1");
@@ -584,6 +599,10 @@
     if (body.value.trim()) {
       body.placeholder = "有些话，写下来就够了……";
     }
+    if (!thinkTip.hidden) {   /* 开始打字了，那句提醒就不用留着 */
+      thinkTip.hidden = true;
+      if (thinkTipTimer) { clearTimeout(thinkTipTimer); thinkTipTimer = null; }
+    }
     refreshCount();
     refreshProgress();
   });
@@ -592,8 +611,15 @@
   /* ---------- 投递清单进度（3 格：正文 / 开封日 / 封口投递） ---------- */
   function refreshProgress() {
     var hasText = body.value.trim().length > 0;
-    var dateOk = !!openAtFrom(currentChoice(), openDate.value);
+    var choice = currentChoice();
+    var openAt = openAtFrom(choice, openDate.value);
+    var dateOk = !!openAt;
     var done = (hasText ? 1 : 0) + (dateOk ? 1 : 0);
+
+    /* 选「1 个月 / 半年 / 1 年」时，把真正会存进去的到期日先说出来 */
+    var showPreview = dateOk && choice !== "pick";
+    openPreview.hidden = !showPreview;
+    openPreview.textContent = showPreview ? ("将于 " + openAt + " 开封") : "";
 
     checkCount.textContent = done + " / 3";
     px1.classList.toggle("is-on", hasText);
@@ -623,11 +649,43 @@
   }
   refreshProgress();
 
-  /* 「再想想」：先不寄了 —— 光标回到信纸，接着改。
-     （原来弹窗里的「再想想」就是退回写信区；现在改成常驻布局，
-       点它不能把人直接带走丢掉草稿） */
+  /* 「再想想」：先不寄了 —— 光标回到信纸末尾，接着改。
+     （两栏常驻之后，面板本来就开着，只 focus 的话屏幕上什么都不会变，
+       按了像没反应。所以这里补两下看得见的回应：信纸边框闪一下 + 一行小字，
+       两秒多后自己收起来；稿子一个字都不动。） */
+  var thinkTipTimer = null;
+  var nudgeTimer = null;
+
+  function showThinkTip() {
+    thinkTip.textContent = body.value.trim()
+      ? "好，先不寄。信还在这儿，光标回到信纸上，接着改。"
+      : "不急，想好了再写。光标已经回到信纸上了。";
+    thinkTip.hidden = false;
+    if (thinkTipTimer) { clearTimeout(thinkTipTimer); }
+    thinkTipTimer = setTimeout(function () {
+      thinkTip.hidden = true;
+      thinkTipTimer = null;
+    }, 3200);
+  }
+
+  function nudgePaper() {
+    paperEl.classList.remove("is-nudged");
+    /* 读一下布局，强制让动画能重新开始（连点两次也每次都闪） */
+    void paperEl.offsetWidth;
+    paperEl.classList.add("is-nudged");
+    if (nudgeTimer) { clearTimeout(nudgeTimer); }
+    nudgeTimer = setTimeout(function () {
+      paperEl.classList.remove("is-nudged");
+      nudgeTimer = null;
+    }, 560);
+  }
+
   thinkAgain.addEventListener("click", function () {
     body.focus();
+    /* 光标放到已有内容的末尾，接着写；空纸就停在开头 */
+    try { body.setSelectionRange(body.value.length, body.value.length); } catch (e) { /* 忽略 */ }
+    nudgePaper();
+    showThinkTip();
   });
 
   /* ---------- 封上口，投进去 ---------- */
@@ -675,6 +733,15 @@
 
     sentMask.hidden = false;
     document.body.style.overflow = "hidden";   /* 遮罩期间别让底下的页面滚 */
+    siteNav.setAttribute("inert", "");          /* 成功遮罩打开时，背后页面不可点也不进 Tab */
+    writeMain.setAttribute("inert", "");
+    sentBtn.focus();
+  });
+
+  /* 投递完成遮罩只留一个按钮可聚焦，Tab 不跑到背后的页面 */
+  document.addEventListener("keydown", function (e) {
+    if (sentMask.hidden || e.key !== "Tab") { return; }
+    e.preventDefault();
     sentBtn.focus();
   });
 
@@ -689,6 +756,8 @@
   window.addEventListener("pageshow", function () {
     document.body.style.overflow = "";
     sentMask.hidden = true;
+    siteNav.removeAttribute("inert");
+    writeMain.removeAttribute("inert");
     mainAction.disabled = false;
   });
 })();

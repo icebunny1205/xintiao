@@ -80,33 +80,88 @@ main {
   padding: 0 24px;
 }
 
+/* ============================================================
+   导航两个键（门厅 / 信箱）：Uiverse 悬停填充按钮（12/16 按用户给的源码换）
+   ------------------------------------------------------------
+   静止：透明底 + 像素字，底部藏一条 2px 玫瑰粉线；
+   悬停：底线从左铺满（::before），随后 #EF97A0 从底往上填满整颗（::after），
+         字色晚 0.5s 变深（跟源码一致），填充晚 0.4s 才起。
+   源码是通用 .btn（透明底 / #ffedd3 字 / #ffc506 黄填充），这里收进项目
+   现成的 .nav-link：字号保持 24px 像素字不变；原黄色换成 #EF97A0；
+   静止字沿用导航墨色，当前页 .is-current 直接停在「已经填满」那一档。
+   From Uiverse.io by joe-watson-sbf - https://uiverse.io/joe-watson-sbf/swift-husky-44
+   MIT License, Copyright (c) joe-watson-sbf (Joseph Watzson)
+   ============================================================ */
 .nav-link {
+  position: relative;
+  isolation: isolate;        /* 让 ::after 的 z-index:-1 只垫在字下面，不钻到导航条背景后 */
   min-width: 120px;
   height: 48px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
+  padding: 0 24px;
+  font-size: 24px;           /* 像素字体保持不变 */
   color: var(--ink);
   text-decoration: none;
-  letter-spacing: 0;        /* 像素字体不能拉字距，会把网格拆散 */
-  border: 4px solid transparent;
-  transition: background-color var(--dur-fast) steps(2, end),
-              border-color var(--dur-fast) steps(2, end),
-              color var(--dur-fast) steps(2, end);
+  letter-spacing: 0;         /* 像素字体不能拉字距，会把网格拆散 */
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: 0.5s ease;
+}
+
+/* 底部那条玫瑰粉线：静止 0 宽，悬停铺满 */
+.nav-link::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 0;
+  background-color: #fbd3d7;
+  transition: 0.5s ease;
 }
 
 .nav-link:hover {
-  border-color: #EFA0B8;
-  background: #FEF0F4;
+  color: #1e1e2b;
+  transition-delay: 0.5s;
 }
 
-/* 当前在哪一页：实心深粉块 + 浅字，不再用细下划线 */
+.nav-link:hover::before {
+  width: 100%;
+}
+
+/* 玫瑰粉填充块：静止 0 高，悬停从底长到顶 */
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 0;
+  width: 100%;
+  background-color: #fbd3d7;
+  transition: 0.4s ease;
+  z-index: -1;
+}
+
+.nav-link:hover::after {
+  height: 100%;
+  transition-delay: 0.4s;
+}
+
+/* 当前在哪一页：停在「已经填满」那一档（玫瑰粉块 + 深酒红字） */
 .nav-link.is-current {
-  background: #9E2148;
-  color: #FEF0F4;
-  border-color: #9E2148;
+  color: #7A1F3D;
   text-decoration: none;
+}
+
+.nav-link.is-current::before {
+  width: 100%;
+}
+
+.nav-link.is-current::after {
+  height: 100%;
 }
 
 .nav-link:focus-visible {
@@ -184,19 +239,22 @@ main {
    尺寸与原来的 .btn-primary 一致（4px 框 / 8px 阴影），全站按钮语言统一。
    ============================================================ */
 .btn-lobby {
-  --lobby-face:       #f9dce8;   /* 粉白纸面，取自参考图 */
-  --lobby-face-hover: #f4cbdd;   /* 悬停时深一档 */
+  --lobby-face:       #ffffff;   /* 静止：白色纸面 */
+  --lobby-fill:       #F4DDE7;   /* 悬停铺满色（用户指定） */
 
   position: relative;
+  overflow: hidden;          /* 12/16：把悬停时扩散的颜色圆裁在按钮框里 */
+  isolation: isolate;        /* 让圆点在按钮底色之上、文字之下 */
   vertical-align: middle;
   font-family: inherit;
   font-size: 24px;
   letter-spacing: 0;
   width: clamp(200px, 38vw, 440px);
-  padding: 22px 30px;
+  padding: 26px 34px;        /* 12/16：去掉 4px 墨框，padding 各多 4px 补回，整颗尺寸不变 */
+  box-sizing: border-box;
   background: var(--lobby-face);
   color: var(--ink);
-  border: 4px solid var(--ink);
+  border: 0;
   border-radius: var(--radius);
   box-shadow: 8px 8px 0 var(--ink);
   cursor: pointer;
@@ -208,7 +266,6 @@ main {
 
 /* 鼠标进来：整块往右下挪 4px，影子跟着薄一半 —— 像被轻轻按了一下 */
 .btn-lobby:hover {
-  background: var(--lobby-face-hover);
   transform: translate(4px, 4px);
   box-shadow: 4px 4px 0 var(--ink);
 }
@@ -217,6 +274,40 @@ main {
 .btn-lobby:active {
   transform: translate(8px, 8px);
   box-shadow: 0 0 0 var(--ink);
+}
+
+/* ============================================================
+   门厅按钮悬停：颜色从正中迅速铺满整颗按钮
+   （Uiverse weak-firefox-5 的 .transition 圆点扩散效果，12/16 加）
+   ------------------------------------------------------------
+   只搬源码这一下：中间一颗半径 0 的圆，悬停时 500ms
+   cubic-bezier(0, 0, 0.2, 1) 撑大到盖住整颗，铺满色 #F4DDE7。
+   用伪元素做，不往按钮里塞 span，jump.js 照旧把字拆开跳动。
+   源码的深色底、渐变遮罩、按压缩小和 17px 字号都没搬 ——
+   按钮的尺寸、粉白纸面、墨框、硬阴影、像素字色号字号、按下位移全不变。
+   From Uiverse.io by cssbuttons-io - https://uiverse.io/cssbuttons-io/weak-firefox-5
+   MIT License, Copyright (c) cssbuttons-io (cssbuttons.io)
+   ============================================================ */
+.btn-lobby::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 9999px;
+  background-color: var(--lobby-fill);
+  transform: translate(-50%, -50%);
+  transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+  transition-duration: 500ms;
+  transition-property: width, height;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.btn-lobby:hover::before {
+  width: 30em;              /* 本按钮最宽 440px，30em(720px) 保证盖满四角 */
+  height: 30em;
 }
 
 /* ============================================================
@@ -250,10 +341,14 @@ main {
   46%             { transform: translateY(0); }
 }
 
-/* 系统里开了「减少动态效果」的人，就别给动画了，字保持不动 */
+/* 系统里开了「减少动态效果」的人，就别给动画了，字保持不动；铺满色直接到位 */
 @media (prefers-reduced-motion: reduce) {
   .btn-lobby:hover .jump-char {
     animation: none;
+  }
+
+  .btn-lobby::before {
+    transition: none;
   }
 }
 
@@ -268,6 +363,7 @@ main {
    翻成浅粉白后 8.63，合格。大小跟正文一致，靠颜色分主次，不靠字号。 */
 .lobby-foot {
   margin: 0 0 28px;
+  padding: 0 16px;      /* 窄屏别贴着屏幕左右边 */
   text-align: center;
   font-size: 24px;
   color: #fff0f5;
@@ -492,6 +588,19 @@ main {
   background: transparent;
 }
 
+/* Firefox 没有 ::-webkit-scrollbar，会把原生滚动条也画出来，和自绘 .pixel-bar 叠成两条。
+   只在 Firefox 里关掉原生滚动条，Chromium 的上面那套不受影响（注意别写成全局 scrollbar-width）。 */
+@-moz-document url-prefix() {
+  #letter-text {
+    scrollbar-width: none;
+  }
+}
+
+/* 信纸卡可被脚本聚焦（拆开后把焦点交给它），但不要一圈焦点框 */
+.env-paper:focus {
+  outline: none;
+}
+
 /* 右下角滚动条交汇处那一小块，跟轨道一起透明，不然会露出一点默认灰 */
 #letter-text::-webkit-scrollbar-corner {
   background: transparent;
@@ -516,9 +625,9 @@ main {
   font-size: 24px;
   line-height: 1.4;
   letter-spacing: 0;
-  border: 4px solid #9E2148;
+  border: 4px solid transparent;  /* 12/16：去粗框；留 4px 透明边，尺寸与硬阴影位置不变 */
   border-radius: 0;
-  background: #FEF0F4;
+  background: #FBDCE7;   /* 去框后靠浅粉底认按钮（原来全白，在白面板里会看不见）；主按钮下面仍盖成深色 */
   color: #9E2148;
   box-shadow: 4px 4px 0 #9E2148;
   cursor: pointer;
@@ -741,8 +850,6 @@ main {
 }
 
 .input,
-#recipient,
-#signer,
 #open-date {
   width: 100%;
   min-height: 48px;
@@ -762,18 +869,84 @@ main {
 }
 
 .input::placeholder,
-#recipient::placeholder,
-#signer::placeholder,
 #open-date::placeholder {
   color: #E1628D;
   opacity: 1;
 }
 
-.input:focus,
-#recipient:focus,
-#signer:focus {
-  outline: 4px solid #9E2148;
-  outline-offset: 4px;
+/* ============================================================
+   写信页两个浮签输入框：寄给谁 / 落款人（.inputbox，仅这两格用）
+   ------------------------------------------------------------
+   静止：只露底部一条 #F4DDE7 的线，标签坐在输入格里当占位字；
+   聚焦或已有内容：标签缩小浮到框上方，同色 #F4DDE7 从线向上
+   撑满整格当底色，0.5s ease（源码延迟、位移幅度按本站 24px 字改）。
+   字色/字号沿用站内：正文 var(--ink) 24px，浮签 12px，静止占位色 #E1628D。
+   不用 required（这两格本来就可不填），改用 :not(:placeholder-shown)
+   判断「有没有写东西」。
+   From Uiverse.io by VijinV - https://uiverse.io/VijinV/mean-goose-92
+   MIT License, Copyright (c) VijinV (Vijin Vinod)
+   ============================================================ */
+.inputbox {
+  position: relative;
+  padding-top: 26px;      /* 给浮上去的标签留 26px，不和上面的步骤标题打架 */
+}
+
+.inputbox input {
+  position: relative;
+  width: 100%;
+  height: 48px;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  z-index: 10;
+  transition: 0.5s;
+}
+
+.inputbox span {
+  position: absolute;
+  left: 0;
+  top: 26px;              /* 和输入格一样高，静止时正好坐在格子里 */
+  height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 24px;
+  line-height: 1.2;
+  color: #E1628D;         /* 原来的占位字色 */
+  transform: translate(0, 0);
+  transition: 0.5s;
+  pointer-events: none;
+}
+
+.inputbox input:not(:placeholder-shown) ~ span,
+.inputbox input:focus ~ span {
+  color: #9E2148;
+  transform: translate(-12px, -32px);
+  font-size: 12px;
+}
+
+.inputbox i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  background: #F4DDE7;
+  border-radius: 0;
+  transition: 0.5s;
+  pointer-events: none;
+  z-index: 9;
+}
+
+.inputbox input:not(:placeholder-shown) ~ i,
+.inputbox input:focus ~ i {
+  height: 48px;
 }
 
 #open-date:focus {
@@ -781,7 +954,7 @@ main {
   outline-offset: 4px;
 }
 
-/* 2×2 的 48px 方块选项：选中变成实心深粉块 */
+/* 2×2 的 48px 方块选项：初始无框；选中时深粉从该格左下角斜向铺满到右上角 */
 .opts {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -803,6 +976,8 @@ main {
 }
 
 .opt span {
+  position: relative;
+  isolation: isolate;        /* 让 ::before 的深粉铺色垫在文字下面、底色上面 */
   flex: 1;
   min-height: 48px;
   display: flex;
@@ -813,24 +988,39 @@ main {
   font-size: 12px;
   line-height: 1.4;
   text-align: center;
-  background: #FEF0F4;
+  background: transparent;
   color: #9E2148;
-  border: 4px solid #EFA0B8;
+  border: none;              /* 去掉原来 4px 的粉框 */
   border-radius: 0;
-  transition: background-color var(--dur-fast) steps(2, end),
-              color var(--dur-fast) steps(2, end),
-              border-color var(--dur-fast) steps(2, end);
+  transition: background-color 120ms ease,
+              color 240ms ease;
 }
 
+/* 铺色层：静止时整块缩在左下角一个点；选中后四个角撑开成整格 */
+.opt span::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #9E2148;
+  clip-path: polygon(0 100%, 0 100%, 0 100%, 0 100%);
+  transition: clip-path 240ms cubic-bezier(0.4, 0, 0.2, 1);  /* 退选：利落收回 */
+  pointer-events: none;
+}
+
+/* 无框后用一层浅粉当鼠标悬停提示 */
 .opt:hover span {
-  border-color: #CA3064;
+  background: #FBE3EA;
 }
 
 .opt input:checked + span {
-  background: #9E2148;
-  border-color: #9E2148;
   color: #FEF0F4;
-  box-shadow: 4px 4px 0 #EFA0B8;
+}
+
+.opt input:checked + span::before {
+  clip-path: polygon(0 100%, 100% 100%, 100% 0, 0 0);
+  /* 选中：起手快、收尾减速铺满，和门厅按钮扩散同一条曲线 */
+  transition: clip-path 300ms cubic-bezier(0, 0, 0.2, 1);
 }
 
 .opt input:focus-visible + span {
@@ -838,12 +1028,19 @@ main {
   outline-offset: 4px;
 }
 
-/* 日期没选时的提示行 / 字数提示 / 存不上时的提示 */
+/* 日期没选时的提示行 / 预设期限的到期预览 / 字数提示 / 存不上时的提示 */
 .date-tip {
   margin: 0;
   font-size: 12px;
   line-height: 1.6;
   color: #CA3064;
+}
+
+.date-preview {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #9E2148;
 }
 
 .char-count {
@@ -917,22 +1114,50 @@ main {
   font-family: inherit;
   font-size: 12px;
   line-height: 1.4;
-  color: var(--ink-soft);
-  background: transparent;
+  color: #9E2148;
+  background: #FBDCE7;       /* 12/16：去掉 4px 粉框，改铺一层浅粉底，没框也认得出是按钮 */
   border: 4px solid transparent;
   border-radius: 0;
   cursor: pointer;
+  transition: background-color 120ms steps(2, end),
+              transform 120ms steps(2, end);
 }
 
 .btn-ghost:hover {
-  background: #FEF0F4;
-  border-color: #EFA0B8;
+  background: #F9CAD7;
   color: #9E2148;
+}
+
+.btn-ghost:active {
+  transform: translateY(2px);
+  background: #F3B4C7;
 }
 
 .btn-ghost:focus-visible {
   outline: 4px solid #9E2148;
   outline-offset: 4px;
+}
+
+/* 「再想想」点下去后的回应小字（3 秒多自己收起） */
+.think-tip {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #9E2148;
+  background: #FFE3EC;
+  border-left: 4px solid #EFA0B8;
+}
+
+/* 点「再想想」时信纸边框闪一下，把视线带回左边 */
+.paper.is-nudged {
+  animation: paperNudge 480ms steps(2, end);
+}
+
+@keyframes paperNudge {
+  0%   { border-color: #9E2148; box-shadow: 8px 8px 0 #9E2148; }
+  50%  { border-color: #CA3064; box-shadow: 12px 12px 0 #CA3064; }
+  100% { border-color: #9E2148; box-shadow: 8px 8px 0 #9E2148; }
 }
 
 /* ---------- 信箱页 · 12/15 像素方案 §4：大小混排 ---------- */
@@ -998,7 +1223,8 @@ main {
 #letter-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: 112px;
+  /* 112px 只是最小行高：收信人换行时卡片跟着长高，不再把底部状态和日期挤出卡片 */
+  grid-auto-rows: minmax(112px, auto);
   gap: 16px;
   margin-top: 16px;
 }
@@ -1071,21 +1297,6 @@ main {
   font-size: 36px;
 }
 
-/* 只有大卡摊一句正文开头，小卡不摊正文 */
-.letter-first {
-  margin: 0;
-  font-size: 24px;
-  line-height: 1.7;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-#letter-list .letter:not(:first-child) .letter-first {
-  display: none;
-}
-
 .letter-foot {
   display: flex;
   align-items: center;
@@ -1119,29 +1330,14 @@ main {
   width: 96px;
 }
 
-/* 状态徽标 */
+/* 状态文字（12/16：去掉外框、底色与内边距，只留一行小字） */
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 4px 8px;
   font-size: 12px;
   line-height: 1.4;
-  border: 4px solid #CA3064;
-  background: #FEF0F4;
   color: #9E2148;
   white-space: nowrap;
-}
-
-.badge.is-ready {
-  background: #9E2148;
-  border-color: #9E2148;
-  color: #FEF0F4;
-}
-
-.badge.is-wait {
-  background: #FBDCE7;
-  border-color: #CA3064;
-  color: #9E2148;
 }
 
 /* 小卡悬停气泡：卡片上方冒「还剩 N 天」，卡片上写 data-days
@@ -1176,7 +1372,7 @@ main {
 
 #letter-list.is-pair {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 240px;
+  grid-auto-rows: minmax(240px, auto);
 }
 
 #letter-list.is-pair .letter:first-child {
@@ -1278,8 +1474,18 @@ main {
 
   #letter-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 88px;
+    grid-auto-rows: minmax(88px, auto);
     gap: 8px;
+  }
+
+  #letter-list .letter {
+    min-height: 88px;
+  }
+
+  /* 小卡底部徽标 + 日期在窄屏放不下一行时，允许折到第二行，不溢出卡片 */
+  #letter-list .letter-foot {
+    flex-wrap: wrap;
+    row-gap: 4px;
   }
 
   #letter-list .letter:first-child {
@@ -1297,7 +1503,7 @@ main {
 
   #letter-list.is-pair {
     grid-template-columns: repeat(2, 1fr);
-    grid-auto-rows: 88px;
+    grid-auto-rows: minmax(88px, auto);
   }
 
   .mb-head {
@@ -1348,13 +1554,15 @@ main {
 #open-date {
   font-size: 24px;
   line-height: 1.2;
-  /* 边框用日历那支 #c27a8d，跟弹出来那张纸一致；
-     面板里别的输入框还是原来的 --line（#c74b76），这两支粉差一档，别混 */
-  border-color: #c27a8d;
+  /* 12/16：去掉四周 4px 粗框，改成和「寄给谁 / 落款人」浮签输入同一条底线 */
+  border: 0;
+  border-bottom: 4px solid #F4DDE7;
+  padding-left: 0;
+  background-color: transparent;
 }
-/* 点开日历时不要变成洋红（那是全站的通用焦点色），
-   跟日历自己的边框保持一致，看起来才是一套 */
-#open-date:focus { border-color: #c27a8d; }
+#open-date:hover { border-bottom-color: #EFA0B8; }
+/* 点开日历时换个深一档的线色，跟日历面板配套 */
+#open-date:focus { border-bottom-color: #c27a8d; }
 
 /* ---------- 日历面板 ---------- */
 .pixel-cal {
@@ -1526,211 +1734,369 @@ main {
   max-height: 100%;
 }
 
+/* ============================================================
+   12/15h 信封外观：两张像素原图做固定底图，动态文字叠在上面
+   （12/16 增：打开态拆成后层 / 信纸抽出层 / 前袋层，信纸由下向上滑出）
+   ------------------------------------------------------------
+   · 闭合底图 img/env-envelope-closed.png；打开原图 img/env-envelope-open.png
+     经 work/build_paper_layers.py 拆成三张（同一画布 960×668，不重画）：
+       img/env-open-back.png / img/env-card-open.png / img/env-open-front.png
+   · 原图上写死的「♥ 未来的自己 ♥」「♥ 2027·01·18 ♥」与信纸横线
+     已在底图里擦掉；这里不重画任何轮廓 / 折痕 / 爱心 / 斜纹
+   · 状态仍由两个 class 控制，JS 的 ID 与绑定全部保留：
+       封着 #env.is-locked，.env-mask 无 .is-open → 显示闭合底图
+       拆开 #env 去掉 .is-locked，.env-mask.is-open → 打开态淡入 + 信纸从袋口滑出 + 正文逐行
+   · 底图切换用 180–200ms steps() 硬切 + 4px 位移，不做 3D 翻转；
+     信纸滑出单独用 ease-out 曲线（见下方 .env-paper-rise）
+   ============================================================ */
+
 .env {
   position: relative;
-  width: min(420px, 82vw);
-  height: 280px;
+  width: min(420px, 86vw);
+  aspect-ratio: 960 / 668;
+  height: auto;
   flex: none;
-  background: #F5BFD3;
-  border: 4px solid #9E2148;
+  background: transparent;
+  border: 0;
   border-radius: 0;
-  box-shadow: 8px 8px 0 rgba(158, 33, 72, .30);
-  overflow: visible;      /* 12/15d：封口翻盖翻到身后时会伸到信封上面，不能裁掉 */
+  box-shadow: none;
+  overflow: visible;
   z-index: 2;
+  -webkit-tap-highlight-color: transparent;
 }
 
+/* 底图：绝对定位、width/height 100% + object-fit: contain，同画布 960×668 完全重合 */
+.env-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 闭合底图（图一）：封着时在上，拆开后退场 */
+.env-art--closed {
+  z-index: 1;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 180ms steps(3, end), visibility 0s linear 180ms;
+}
+
+.env:not(.is-locked) .env-art--closed {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 180ms steps(3, end), visibility 0s linear 180ms;
+}
+
+/* 打开态（12/16）：三层都取自同一张打开原图（env-envelope-open.png），整体作为一个淡入单元，
+   半透明过程中不会两层叠出双倍不透明度。从下到上：
+     z1 后层底图（翻起的后盖 + 袋内底色，卡纸露出区已擦成袋内粉）
+     z2 信纸抽出层（卡纸贴图 + 动态正文，一起向上滑出）
+     z3 前袋层底图（V 口折线及其以下，盖住卡纸下半，只让卡纸从袋口露出来） */
+.env-open {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity 200ms steps(4, end), transform 200ms steps(4, end), visibility 0s linear 200ms;
+}
+
+.env:not(.is-locked) .env-open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition: opacity 200ms steps(4, end) 40ms, transform 200ms steps(4, end) 40ms, visibility 0s;
+}
+
+.env-open-back { z-index: 1; }
+.env-open-front { z-index: 3; }
+
+/* ---------- 信纸向上滑出（12/16）----------
+   卡纸贴图 + 动态正文装在同一个上升层 `.env-paper-rise` 里，整层从 V 口折线以下
+   （translateY 31.44% = 210/668 画布 px）丝滑移到 0：起始时卡纸整张都在前袋折线下方、
+   被前袋层挡住；随位移减少，卡纸顶边从袋口一点点露出来，正文跟着卡纸一起上来。
+   位移量 / 卡纸位置 / 前袋折线都由 work/build_paper_layers.py 从原图算出，改图后重跑脚本，不要手改。 */
+.env-paper-slot {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.env:not(.is-locked) .env-paper-slot { visibility: visible; }
+
+.env-paper-rise {
+  position: absolute;
+  inset: 0;
+  transform: translateY(31.44%);
+  will-change: transform;
+}
+
+.env:not(.is-locked) .env-paper-rise {
+  transform: translateY(0);
+  transition: transform 640ms cubic-bezier(0.25, 1, 0.5, 1) 240ms;
+}
+
+/* 信纸卡贴图：从打开原图裁出（411×226），位置按 960×668 画布百分比；像素图直接用，CSS 不画任何边框 / 底色 */
+.env-card-art {
+  position: absolute;
+  left: 28.646%;
+  top: 22.904%;
+  width: 42.8125%;
+  height: 33.8323%;
+  display: block;
+  image-rendering: pixelated;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 键盘焦点：4px 实线描边贴住信封主体（底图画布上下有透明留白，不用默认 outline 框空气） */
 .env:focus-visible {
-  outline: 4px solid #9E2148;
-  outline-offset: 6px;
+  outline: none;
+}
+.env:focus-visible::after {
+  content: "";
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 10%;
+  bottom: 3%;
+  border: 4px solid #9E2148;
+  pointer-events: none;
+  z-index: 6;
 }
 
 .env.is-locked {
   cursor: pointer;
 }
 
-.env-fold {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 88px;
-}
-
-.env-fold::before,
-.env-fold::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  width: 50%;
-  height: 100%;
-  background: #EFA0B8;
-}
-
-.env-fold::before { left: 0; clip-path: polygon(0 100%, 0 0, 100% 100%); }
-.env-fold::after  { right: 0; clip-path: polygon(0 100%, 100% 0, 100% 100%); }
-
-.env-flap {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 160px;
-  background: #9E2148;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  transform-origin: 50% 0;
-  z-index: 3;
-  transition: none;
-}
-
-.env-flap::before {
-  content: "";
+/* ---------- 动态文字层（压在底图之上，不吃点击） ---------- */
+.env-overlay {
   position: absolute;
   inset: 0;
-  background: #FBDCE7;
-  clip-path: polygon(4px 0, calc(100% - 4px) 0, 50% calc(100% - 6px));
+  z-index: 4;
+  pointer-events: none;
 }
 
-.env-flap::after {
-  content: "";
+/* 小爱心贴图：从原图裁出来，跟着动态文字一起居中 */
+.env-heart {
+  display: block;
+  flex: none;
+  background: center / contain no-repeat;
+  image-rendering: pixelated;
+}
+
+.env-heart--title {
+  width: 13px;
+  height: 12px;
+  background-image: url("img/env-heart-title-closed.png");
+}
+
+.env-heart--date {
+  width: 8px;
+  height: 8px;
+  background-image: url("img/env-heart-date-closed.png");
+}
+
+.env:not(.is-locked) .env-heart--title {
+  background-image: url("img/env-heart-title-open.png");
+}
+
+.env:not(.is-locked) .env-heart--date {
+  background-image: url("img/env-heart-date-open.png");
+}
+
+/* 正中「♥ 收信人 ♥」：位置取自闭合底图原字中心 50% / 64.08% */
+.env-title-line {
   position: absolute;
   left: 50%;
-  top: 12px;
-  width: 4px;
-  height: 108px;
-  background: #F5BFD3;
-  opacity: .5;
-}
-
-/* 拆开：封口翻盖绕上边翻到身后（3D 翻转，起点延迟 360ms 等封条先碎完） */
-.env:not(.is-locked) .env-flap {
-  transform: perspective(900px) rotateX(-172deg);
-  transition: transform 700ms cubic-bezier(.4, 0, .2, 1) 360ms;
-}
-
-.env-seal {
-  position: absolute;
-  left: -4px;
-  right: -4px;
-  top: 148px;
-  height: 16px;
-  background: repeating-linear-gradient(45deg, #E1628D 0 8px, #FBDCE7 8px 16px);
-  border-top: 4px solid #9E2148;
-  border-bottom: 4px solid #9E2148;
-  z-index: 4;
-}
-
-.env-seal::before,
-.env-seal::after {
-  content: "";
-  position: absolute;
-  top: -4px;
-  width: 12px;
-  height: 16px;
-  background: #9E2148;
-}
-
-.env-seal::before { left: 0; }
-.env-seal::after  { right: 0; }
-
-/* 拆开时封条先碎掉：向上弹两下、拉长、淡出（全程 steps 硬切，保持像素感） */
-.env:not(.is-locked) .env-seal {
-  pointer-events: none;
-  animation: env-seal-break 400ms steps(4, end) forwards;
-}
-
-@keyframes env-seal-break {
-  0%   { opacity: 1; transform: translateY(0) scaleY(1); }
-  35%  { opacity: 1; transform: translateY(-4px) scaleY(1.15); }
-  70%  { opacity: .7; transform: translateY(-12px) scaleY(1.4); }
-  100% { opacity: 0; transform: translateY(-24px) scaleY(1.8); }
-}
-
-.env-stamp {
-  position: absolute;
-  right: 24px;
-  top: 20px;
-  width: 48px;
-  height: 56px;
-  background: #FEF0F4;
-  border: 4px solid #9E2148;
-  z-index: 5;
-}
-
-.env-stamp::after {
-  content: "信";
-  position: absolute;
-  inset: 0;
+  top: 64.08%;
+  transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
-  color: #CA3064;
+  gap: 12px;
+  max-width: 78%;
+  white-space: nowrap;
+  color: #961937;
+  transition: top 180ms steps(3, end);
 }
 
-.env-post {
-  position: absolute;
-  left: 24px;
-  top: 196px;
-  width: 80px;
-  height: 80px;
-  border: 4px solid #CA3064;
-  background: #F5BFD3;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  font-size: 12px;
-  color: #CA3064;
-  line-height: 1.2;
-}
-
-.env-post i {
-  width: 40px;
-  height: 4px;
-  background: #CA3064;
-  display: block;
-}
-
-.env-post b {
-  font-weight: normal;
-}
-
-.env-face {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
+/* 打开态标题位置：打开底图原字中心 50% / 65.94% */
+.env:not(.is-locked) .env-title-line {
+  top: 65.94%;
+  transition: top 200ms steps(4, end) 40ms;
 }
 
 .env-to {
-  position: absolute;
-  left: 50%;
-  top: 208px;
-  transform: translateX(-50%);
-  max-width: 220px;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  padding: 0;
+  background: none;
   font-size: 24px;
-  color: #7A2F45;
-  padding: 8px 16px;
-  background: #FBDCE7;
+  line-height: 24px;
+  color: #961937;
   white-space: nowrap;
 }
 
-.env-when {
+/* 右下日期「♥ 2027 · 01 · 18 ♥」：闭合态落在原日期底签中心 75.77% / 82.78% */
+.env-post {
   position: absolute;
-  right: 24px;
-  top: 236px;
+  left: 75.77%;
+  top: 82.78%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   font-size: 12px;
-  color: #7A2F45;
-  padding: 4px 8px;
-  background: #FBDCE7;
+  line-height: 12px;
+  color: #961937;
+  white-space: nowrap;
+  transition: top 180ms steps(3, end), left 180ms steps(3, end);
+}
+
+/* 打开态日期位置：打开底图原字中心 74.90% / 83.47% */
+.env:not(.is-locked) .env-post {
+  left: 74.90%;
+  top: 83.47%;
+  transition: top 200ms steps(4, end) 40ms, left 200ms steps(4, end) 40ms;
+}
+
+.env-date-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   white-space: nowrap;
 }
 
-/* 信封下的提示与按钮 */
+.env-date-num b {
+  font-weight: normal;
+}
+
+.env-date-dot {
+  display: block;
+  width: 3px;
+  height: 3px;
+  background: #961937;
+}
+
+.env-when { display: none; }
+
+
+/* ---------- 打开态：信纸上的动态正文（12/16 起卡片是随滑出层一起上来的 .env-card-art 贴图） ---------- */
+.env-paper-wrap {
+  position: absolute;
+  left: 29.59%;
+  top: 25.06%;
+  width: 40.97%;
+  height: 28.65%;
+  z-index: 3;
+  opacity: 0;
+  visibility: hidden;
+  /* 只保留信纸露出区（上半），沿前袋 V 折线裁掉下半，文字不会压到信封前袋 */
+  clip-path: polygon(0 0, 100% 0, 100% 56%, 50% 98%, 0 56%);
+  transition: opacity 160ms steps(2, end), visibility 0s linear 160ms;
+}
+
+.env-mask.is-open .env-paper-wrap {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 160ms steps(2, end) 100ms, visibility 0s;
+}
+
+.env-paper {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  overflow: hidden;
+  outline: none;
+}
+
+/* 信纸顶部小爱心（从原图裁出）：上留 5px，15×12，水平居中 */
+.env-card-heart {
+  display: block;
+  width: 15px;
+  height: 12px;
+  margin: 5px auto 1px;
+  background: url("img/env-heart-card.png") center / contain no-repeat;
+  image-rendering: pixelated;
+  opacity: 0;
+}
+
+.env-mask.is-open .env-card-heart {
+  animation: env-card-in 200ms steps(2, end) 260ms forwards;
+}
+
+/* 抬头 / 落款节点保留但不在信纸卡里显示（参考图卡片上只有爱心 + 横线） */
+.env-letter-to,
+.env-letter-sign { display: none; }
+
+/* 正文动态文本行：每行一个 span，由 JS 按原换行生成并写 animationDelay */
+.env-letter-body {
+  width: 63%;
+  height: 42px;                 /* 正好 3 行 × 14px，多出来的行不显示 */
+  margin: 0 0 0 16.5%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 14px;
+  color: #961937;
+}
+
+.env-line {
+  display: block;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.env-mask.is-open .env-line {
+  animation: env-fade-up 220ms steps(3, end) forwards;
+}
+
+@keyframes env-fade-up {
+  0%   { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes env-card-in {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+
+/* ---------- 信封下的提示与按钮 ---------- */
+/* 固定高度槽：封着态放「提示 + 按钮 + 回收」，打开态按钮收起后仍占同样高度，
+   两次切换舞台总高一致，信封位置零跳动（164 = 提示 30 + 间距 16 + 按钮 48 + 间距 16 + 回收 28 取整） */
+.env-controls {
+  width: 100%;
+  height: 164px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
 .env-hint {
   margin: 0;
   padding: 4px 12px;
@@ -1787,63 +2153,7 @@ main {
 
 .env-confirm-actions .btn-primary {
   background: #CA3064;
-  border-color: #9E2148;
-}
-
-/* 信纸（拆开态）：最浅一档粉，从深信封里浮上来 */
-.env-paper-wrap {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(560px, 86vw);
-  max-height: 80vh;
-  opacity: 0;
-  visibility: hidden;
-  z-index: 1;
-}
-
-.env-paper {
-  background: #FEF0F4;
-  border: 4px solid #CA3064;
-  box-shadow: 8px 8px 0 rgba(158, 33, 72, .28);
-  padding: 32px 40px 24px;
-  max-height: 80vh;
-  overflow: auto;
-}
-
-.env-paper::before {
-  content: "";
-  display: block;
-  height: 4px;
-  background: #FBDCE7;
-  margin: -32px -40px 24px;
-}
-
-.env-letter-to {
-  margin: 0 0 24px;
-  font-size: 24px;
-  line-height: 1.4;
-  color: #7A2F45;
-}
-
-.env-letter-body {
-  font-size: 24px;
-  line-height: 1.9;
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: #7A2F45;
-}
-
-.env-letter-sign {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin: 24px 0 0;
-  padding-top: 16px;
-  font-size: 12px;
-  color: #AB5870;
-  border-top: 4px solid #FBDCE7;
+  border-color: transparent;   /* 12/16：不再描一圈深色边 */
 }
 
 .env-letter-hint {
@@ -1861,58 +2171,15 @@ main {
   white-space: nowrap;
 }
 
-/* 拆开态：封口翻上去之后信封退场（淡出要等翻盖那 700ms + 延迟 360ms 走完），信纸浮到最前 */
-.env-mask.is-open .env {
-  z-index: 2;
-  opacity: 0;
-  transition: opacity 140ms steps(3, end) 1000ms;
-}
-
+/* 拆开态：提示与按钮收起来，只留「点空白处 / Esc 收回」 */
 .env-mask.is-open .env-hint,
 .env-mask.is-open .env-actions,
 .env-mask.is-open #env-confirm {
   display: none;
 }
 
-/* 信纸抽出：从信封中间（偏下、略小）弹到正中，带一点回弹（参考站节奏：约 0.9s 起，0.64s 走完） */
-.env-mask.is-open .env-paper-wrap {
-  z-index: 7;
-  visibility: visible;
-  animation: env-paper-out 640ms cubic-bezier(.22, 1, .36, 1) 900ms both;
-}
-
-@keyframes env-paper-out {
-  0%   { opacity: 0; transform: translate(-50%, -36%) scale(.78); }
-  55%  { opacity: 1; }
-  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-}
-
-/* 信纸上的字：抬头先出，正文逐行上移淡入（每行延迟由 JS 按行号写在行内），落款最后 */
-.env-letter-to,
-.env-letter-sign,
-.env-line {
-  opacity: 0;
-}
-
-.env-mask.is-open .env-letter-to {
-  animation: env-fade-up 360ms steps(4, end) 1050ms forwards;
-}
-
-.env-line {
+.env-mask.is-open .env-letter-hint {
   display: block;
-}
-
-.env-mask.is-open .env-line {
-  animation: env-fade-up 300ms steps(3, end) forwards;
-}
-
-.env-mask.is-open .env-letter-sign {
-  animation: env-fade-up 360ms steps(4, end) forwards;
-}
-
-@keyframes env-fade-up {
-  0%   { opacity: 0; transform: translateY(8px); }
-  100% { opacity: 1; transform: translateY(0); }
 }
 
 /* 爱心飘落画布：盖住整层、不吃点击、垫在信封和信纸下面 */
@@ -1925,10 +2192,6 @@ main {
   pointer-events: none;
 }
 
-.env-mask.is-open .env-letter-hint {
-  display: block;
-}
-
 /* 拆信层里的「回收这封信」：封着时在按钮下面，拆开后固定在底部提示上方 */
 .env-recycle {
   margin-top: -8px;
@@ -1937,21 +2200,21 @@ main {
   font-size: 12px;
   line-height: 1.6;
   color: #CA3064;
-  background: #FEF0F4;
-  border: 4px solid #CA3064;
+  background: transparent;   /* 12/16：整块底去掉，只留文字；4px 透明边留着当点击区 */
+  border: 4px solid transparent;
   border-radius: 0;
+  text-decoration: none;
   cursor: pointer;
   z-index: 8;
   white-space: nowrap;
   transition: background-color var(--dur-fast) steps(2, end),
-              color var(--dur-fast) steps(2, end),
-              border-color var(--dur-fast) steps(2, end);
+              color var(--dur-fast) steps(2, end);
 }
 
 .env-recycle:hover {
-  color: #FEF0F4;
-  background: #CA3064;
-  border-color: #CA3064;
+  color: #9E2148;
+  background: transparent;
+  text-decoration: underline;
 }
 
 .env-recycle:focus-visible {
@@ -1965,6 +2228,16 @@ main {
   bottom: 64px;
   transform: translateX(-50%);
   margin-top: 0;
+}
+
+/* 分享按钮：拆开后固定在底部（和信纸卡同一层，避开任何 transform 包含块） */
+.env-mask.is-open .env-share-row {
+  position: fixed;
+  left: 50%;
+  bottom: 104px;
+  transform: translateX(-50%);
+  margin: 0;
+  z-index: 9;
 }
 
 /* 回收确认显示时：把信封下的提示、按钮、回收入口、信纸都收起来，只留信封 + 确认框 */
@@ -1982,54 +2255,332 @@ main {
   display: none;
 }
 
-/* 窄屏：按钮不并排溢出 */
+/* 窄屏：按钮铺满舞台宽度、不折行 */
 @media (max-width: 520px) {
   .env-actions {
-    flex-wrap: wrap;
+    width: min(420px, 86vw);
+    flex-wrap: nowrap;
     justify-content: center;
   }
 
   .env-actions .btn-primary,
   .env-actions .btn-plain {
-    flex: 1;
+    flex: 1 1 0;
     min-width: 0;
-  }
-
-  .env-to {
-    max-width: 170px;
+    padding-left: 8px;
+    padding-right: 8px;
+    white-space: nowrap;
   }
 }
 
-/* 系统开了「减少动态效果」：别做过渡，字和纸直接显示 */
+/* 系统开了「减少动态效果」：底图与字直接到位，不做切换 / 淡入 */
 @media (prefers-reduced-motion: reduce) {
   .btn-primary, .btn-plain, .btn-ghost,
-  .nav-link,
+  .paper.is-nudged,
+  .inputbox input, .inputbox span, .inputbox i,
+  .opt span::before,
+  .nav-link, .nav-link::before, .nav-link::after,
   #letter-list .letter,
-  .env-flap,
-  .env-seal,
+  .env-art,
+  .env-open,
+  .env-paper-slot,
+  .env-paper-rise,
+  .env-title-line,
+  .env-post,
   .env-paper-wrap,
-  .env-letter-to,
+  .env-card-heart,
   .env-line,
-  .env-letter-sign,
   .env-recycle {
     transition: none !important;
     animation: none !important;
   }
 
-  .env-letter-to,
-  .env-line,
-  .env-letter-sign {
+  .env-art--closed { opacity: 1; visibility: visible; }
+  .env:not(.is-locked) .env-art--closed { opacity: 0; visibility: hidden; }
+  .env-open { opacity: 0; visibility: hidden; transform: none; }
+  .env:not(.is-locked) .env-open { opacity: 1; visibility: visible; transform: none; }
+  .env:not(.is-locked) .env-paper-slot { visibility: visible; }
+  .env:not(.is-locked) .env-paper-rise { transform: none; }
+  .env-mask.is-open .env-paper-wrap { opacity: 1; visibility: visible; }
+  .env-card-heart,
+  .env-line {
     opacity: 1 !important;
     transform: none !important;
   }
+}
 
-  /* 动画关掉后，拆开态的信纸和封条要直接到位，不能停在起点（淡出前的透明/封条上） */
-  .env-mask.is-open .env-paper-wrap {
-    opacity: 1 !important;
-    transform: translate(-50%, -50%) !important;
+/* ============================================================
+   12/16 拆信五段动效（只作用在 body.page-mailbox 的拆信层；分享读信页不变）
+   ------------------------------------------------------------
+   外观仍是当前图片信封：闭合底图静止时原样显示；
+   拆开时改用 .env-rig 三层（由 生成翻盖分层-1216.py 从闭合原图拆出，
+   静置叠回与原图一致）+ 整张信纸浮层：
+     0ms    封蜡心向上弹两下、拉长、淡出（400ms steps 硬切）
+     360ms  三角翻盖绕上边 3D 翻转 172° 到身后（700ms）；后层同步露出
+     900ms  整张信纸从中间偏下缩小 0.78 倍、透明 → 弹到正中放大到 1 倍（640ms）
+     1000ms 信封淡出（140ms）；信纸留下
+     1050ms 抬头先出，正文每行错开 110ms 上移淡入（延迟由 mailbox.html 写），落款最后
+     1000ms 后像素爱心开始飘（Canvas，原逻辑不变）
+   ============================================================ */
+
+.page-mailbox .env-rig {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.page-mailbox .env:not(.is-locked) .env-rig { display: block; }
+.page-mailbox .env:not(.is-locked) .env-art--closed { display: none; }
+
+/* 后层（翻盖翻起后露出的信封后盖）；等翻盖动起来再淡入 */
+.page-mailbox .env-under { z-index: 0; opacity: 0; }
+.page-mailbox .env-body { z-index: 1; }
+
+/* 三角翻盖：绕信封顶边翻转；背面隐藏，翻过 90° 后自然消失 */
+.page-mailbox .env-flap-img {
+  z-index: 2;
+  transform-origin: 50% 14.22%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  will-change: transform;
+}
+
+/* 封蜡心：原图裁出，位置按 960×668 画布百分比（左上 454,284；51×52） */
+.page-mailbox .env-seal-heart {
+  position: absolute;
+  left: 47.2917%;
+  top: 42.515%;
+  width: 5.3125%;
+  height: auto;
+  z-index: 3;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  image-rendering: pixelated;
+}
+
+.page-mailbox .env:not(.is-locked) .env-seal-heart {
+  animation: env-seal-crack 400ms steps(4, end) forwards;
+}
+
+@keyframes env-seal-crack {
+  0%   { opacity: 1; transform: translateY(0) scaleY(1); }
+  35%  { opacity: 1; transform: translateY(-4px) scaleY(1.15); }
+  70%  { opacity: .7; transform: translateY(-12px) scaleY(1.4); }
+  100% { opacity: 0; transform: translateY(-24px) scaleY(1.8); }
+}
+
+.page-mailbox .env:not(.is-locked) .env-under {
+  animation: env-under-in 160ms steps(4, end) 360ms both;
+}
+
+@keyframes env-under-in {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+.page-mailbox .env:not(.is-locked) .env-flap-img {
+  animation: env-flap-flip 700ms cubic-bezier(.4, 0, .2, 1) 360ms both;
+}
+
+@keyframes env-flap-flip {
+  0%   { transform: perspective(900px) rotateX(0deg); }
+  100% { transform: perspective(900px) rotateX(-172deg); }
+}
+
+/* 信封在信纸弹出后淡出（要等翻盖 360+700ms 走完再退场） */
+.page-mailbox .env-mask.is-open .env {
+  opacity: 0;
+  transition: opacity 140ms steps(3, end) 1000ms;
+}
+
+/* 回收确认出现时把信封重新露出来（回收/取消后面板由 JS 管） */
+.page-mailbox .env-mask.is-open.is-recycling .env {
+  opacity: 1;
+  transition: none;
+}
+
+/* 整张信纸：fixed 居中偏上，给底部「分享 / 回收 / 收起」留出固定位置，长信在纸内滚动 */
+.page-mailbox .env-paper-wrap {
+  position: fixed;
+  left: 50%;
+  top: calc((100vh - 136px) / 2);
+  width: min(560px, 86vw);
+  height: auto;
+  max-height: calc(100vh - 200px);
+  z-index: 7;
+  opacity: 0;
+  visibility: hidden;
+  clip-path: none;
+  transform: translate(-50%, -50%);
+  transition: none;
+  pointer-events: auto;
+}
+
+.page-mailbox .env-mask.is-open .env-paper-wrap {
+  visibility: visible;
+  animation: env-paper-pop 640ms cubic-bezier(.22, 1, .36, 1) 900ms both;
+}
+
+@keyframes env-paper-pop {
+  0%   { opacity: 0; transform: translate(-50%, -36%) scale(.78); }
+  55%  { opacity: 1; }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+.page-mailbox .env-paper {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: auto;
+  max-height: calc(100vh - 200px);
+  box-sizing: border-box;
+  padding: 32px 40px 24px;
+  background: #FEF0F4;
+  border: 4px solid #CA3064;
+  box-shadow: 8px 8px 0 rgba(158, 33, 72, .28);
+  overflow: auto;
+  outline: none;
+  /* 长信在纸内滚动：细方块滚动条，颜色沿用站内粉色阶与墨色 */
+  scrollbar-width: thin;
+  scrollbar-color: #9E2148 #FBDCE7;
+}
+
+.page-mailbox .env-paper::-webkit-scrollbar { width: 8px; height: 8px; }
+.page-mailbox .env-paper::-webkit-scrollbar-track { background: #FBDCE7; }
+.page-mailbox .env-paper::-webkit-scrollbar-thumb {
+  background: #9E2148;
+  border: 2px solid #FBDCE7;
+  border-radius: 0;
+}
+
+.page-mailbox .env-paper::before {
+  content: "";
+  display: block;
+  height: 4px;
+  background: #FBDCE7;
+  margin: -32px -40px 24px;
+}
+
+/* 抬头 / 正文 / 落款：恢复整封信完整排版（24px 像素字） */
+.page-mailbox .env-letter-to {
+  display: block;
+  margin: 0 0 24px;
+  font-size: 24px;
+  line-height: 1.4;
+  color: #7A2F45;
+}
+
+.page-mailbox .env-letter-body {
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  font-size: 24px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #7A2F45;
+}
+
+.page-mailbox .env-line {
+  display: block;
+  white-space: pre-wrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.page-mailbox .env-letter-sign {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 24px 0 0;
+  padding-top: 16px;
+  font-size: 12px;
+  color: #AB5870;
+  border-top: 4px solid #FBDCE7;
+}
+
+/* 文字逐行出现：抬头先出 → 正文逐行（延迟在行上）→ 落款最后 */
+.page-mailbox .env-letter-to,
+.page-mailbox .env-letter-sign,
+.page-mailbox .env-line {
+  opacity: 0;
+}
+
+.page-mailbox .env-mask.is-open .env-letter-to {
+  animation: env-letter-up 360ms steps(4, end) 1050ms forwards;
+}
+
+.page-mailbox .env-mask.is-open .env-line {
+  animation: env-letter-up 300ms steps(3, end) forwards;
+}
+
+.page-mailbox .env-mask.is-open .env-letter-sign {
+  animation: env-letter-up 360ms steps(4, end) forwards;
+}
+
+@keyframes env-letter-up {
+  0%   { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* 回收确认期间：底部只留确认框，别让「分享这封信」还露在外面 */
+.page-mailbox .env-mask.is-open.is-recycling .env-share-row {
+  display: none;
+}
+
+/* 在回收确认里点「先留着 / Esc」回到已拆开状态（JS 加 .is-settled）：
+   信纸和整封信直接是终态，不重播弹出，也不用再等一遍逐行 */
+.page-mailbox .env-mask.is-open.is-settled .env {
+  opacity: 0;
+  transition: none;
+}
+
+.page-mailbox .env-mask.is-open.is-settled.is-recycling .env {
+  opacity: 1;
+}
+
+.page-mailbox .env-mask.is-open.is-settled .env-paper-wrap {
+  animation: none;
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, -50%);
+}
+
+.page-mailbox .env-mask.is-open.is-settled .env-letter-to,
+.page-mailbox .env-mask.is-open.is-settled .env-letter-sign,
+.page-mailbox .env-mask.is-open.is-settled .env-line {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+
+/* 系统开了「减少动态效果」：信封直接让位，整张信纸和所有字直接到位 */
+@media (prefers-reduced-motion: reduce) {
+  .page-mailbox .env-mask.is-open .env {
+    opacity: 0;
+    transition: none !important;
   }
 
-  .env:not(.is-locked) .env-seal {
-    display: none !important;
+  .page-mailbox .env-mask.is-open.is-recycling .env {
+    opacity: 1;
+  }
+
+  .page-mailbox .env-mask.is-open .env-paper-wrap {
+    animation: none !important;
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, -50%);
+  }
+
+  .page-mailbox .env-letter-to,
+  .page-mailbox .env-letter-sign,
+  .page-mailbox .env-line {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
   }
 }

@@ -1,6 +1,7 @@
 /* 信条 · 信件的读写
    只暴露 接口.md 里定的四个函数，页面不许直接碰 localStorage。
-   key 固定 xintiao_letters。id 和 createdAt 由 saveLetter 自己生成。 */
+   key 固定 xintiao_letters。id 由 saveLetter 自己生成；
+   createdAt 默认写当天，传了合法的原始日期就照传的存（分享导入用）。 */
 
 var KEY = "xintiao_letters";
 
@@ -20,6 +21,14 @@ function todayStr() {
    · 剩下字段缺了的用空字符串补齐，页面拿到的永远是完整的六个字段。
    只在读的时候筛，这里不主动改 localStorage 里的东西。 */
 var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/* 不只对格式，还要求是日历上真实存在的一天（2027-13-99 这种不算） */
+function validYmd(s) {
+  if (typeof s !== "string" || !DATE_RE.test(s)) { return false; }
+  var p = s.split("-").map(Number);
+  var d = new Date(p[0], p[1] - 1, p[2]);
+  return d.getFullYear() === p[0] && d.getMonth() === p[1] - 1 && d.getDate() === p[2];
+}
 
 function cleanLetter(item) {
   if (!item || typeof item !== "object") { return null; }
@@ -62,8 +71,11 @@ function writeAll(arr) {
 }
 
 /* saveLetter(letter) —— 存一封信
-   参数 letter：页面只给 from / to / text / openAt 四个字段，
-   id 和 createdAt 由这个函数自己生成，页面不用传、也不要传。
+   参数 letter：from / to / text / openAt 四个字段必给；
+   createdAt 可选：正常写信（write.html）不传，就用当天；
+   分享导入（read.html → Share.saveToMailbox）传原信的 createdAt，保留原写信日期，
+   传了不合法的日期（格式不对或日历上没有）会被忽略，按当天存。
+   id 由这个函数自己生成，页面不用传、也不要传。
    返回：新信的 id（字符串）。注意：浏览器存满了写不进去时，它也照样返回 id，
    所以要确认真的存上了，得再去 getLetters() 里找一遍。 */
 function saveLetter(letter) {
@@ -72,7 +84,7 @@ function saveLetter(letter) {
     id: Date.now().toString() + Math.floor(Math.random() * 1000),
     from: letter.from || "",
     to: letter.to || "",
-    createdAt: todayStr(),
+    createdAt: validYmd(letter.createdAt) ? letter.createdAt : todayStr(),
     text: letter.text || "",
     openAt: letter.openAt || todayStr()
   };

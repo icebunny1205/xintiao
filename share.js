@@ -1,7 +1,8 @@
 /* share.js —— 方案A：URL 携带压缩信件（只做逻辑，不带界面样式）
    对外只暴露 window.Share，不直接读写 localStorage，只调用 store.js 的四个函数。
    依赖：lib/lz-string.min.js（先于本文件加载）
-   接口约定 v3（12/14）：saveLetter 只给 from / to / text / openAt 四个字段，无 status */
+   接口约定 v4（12/15）：saveLetter 接收 from / to / text / openAt 四个必填字段，
+   另加可选的 createdAt —— 导入分享信时传原信写信日期，保留原落款日期 */
 
 (function (root) {
   'use strict';
@@ -116,6 +117,7 @@
     var id = saveLetter({
       from: letter.from,
       to: letter.to,
+      createdAt: letter.createdAt,
       text: letter.text,
       openAt: letter.openAt
     });
