@@ -44,7 +44,7 @@ body {
      图没加载出来时用底色顶着，不会白屏。
      ★ 这一节别删：删掉之后页面只剩一片纯粉，城市剪影就没了 */
   background-color: #fec9d8;
-  background-image: url("img/lobby-bg.jpg");
+  background-image: url("img/lobby-bg.webp");
   background-repeat: no-repeat;
   background-position: center bottom;   /* 底部对齐，任何屏幕比例下城市都在 */
   background-size: cover;

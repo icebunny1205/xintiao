@@ -90,16 +90,16 @@
     <div class="env is-locked" id="env" role="button" tabindex="0" aria-label="信封">
       <!-- 12/15h：两张像素原图做固定底图（同画布 960×668、主体等宽、底边对齐）。
            原图写死的标题 / 日期 / 信纸横线已从底图擦掉，这里只叠动态字，不用 CSS/SVG 画信封。 -->
-      <img class="env-art env-art--closed" src="img/env-envelope-closed.png" alt="" width="960" height="668" draggable="false">
+      <img class="env-art env-art--closed" src="img/env-envelope-closed.webp" alt="" width="960" height="668" draggable="false">
 
       <!-- 12/16 五段拆信动效（外观仍是当前闭合 / 打开图片信封）：
            封蜡心碎 → 三角翻盖 3D 翻开 → 整张信纸弹出 → 字逐行浮现 → 爱心飘落。
            rig 三层是从 env-envelope-closed.png 原像素拆出来的（静置叠回去和原图一致），
            开信时由 style.css 里的 .page-mailbox 规则接管；原来的 env-open 滑出卡已取消。 -->
       <div class="env-rig" aria-hidden="true">
-        <img class="env-art env-under" src="img/env-open-back.png" alt="" width="960" height="668" draggable="false">
-        <img class="env-art env-body" src="img/env-closed-body.png" alt="" width="960" height="668" draggable="false">
-        <img class="env-art env-flap-img" src="img/env-closed-flap.png" alt="" width="960" height="668" draggable="false">
+        <img class="env-art env-under" src="img/env-open-back.webp" alt="" width="960" height="668" draggable="false">
+        <img class="env-art env-body" src="img/env-closed-body.webp" alt="" width="960" height="668" draggable="false">
+        <img class="env-art env-flap-img" src="img/env-closed-flap.webp" alt="" width="960" height="668" draggable="false">
         <img class="env-seal-heart" src="img/env-seal-heart.png" alt="" width="51" height="52" draggable="false">
       </div>
 
