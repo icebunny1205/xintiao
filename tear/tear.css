@@ -33,7 +33,7 @@
   z-index: 50;
   /* 和全站用同一张背景图（本文件在 tear/ 下，所以路径要退一级） */
   background-color: #fec9d8;
-  background-image: url("../img/lobby-bg.jpg");
+  background-image: url("../img/lobby-bg.webp");
   background-repeat: no-repeat;
   background-position: center bottom;
   background-size: cover;
