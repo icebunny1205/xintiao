@@ -55,6 +55,11 @@
 <body class="page-mailbox">
 
 <nav class="nav" id="site-nav">
+  <button class="back-btn" type="button" aria-label="返回">
+    <svg viewBox="0 0 21 21" aria-hidden="true" focusable="false" shape-rendering="crispEdges" fill="currentColor">
+      <path d="M9 0h3v1h-3z M8 1h4v1h-4z M7 2h5v1h-5z M6 3h6v1h-6z M5 4h6v1h-6z M4 5h6v1h-6z M3 6h6v1h-6z M2 7h5v1h-5z M1 8h19v1h-19z M0 9h21v3h-21z M1 12h19v1h-19z M2 13h5v1h-5z M3 14h6v1h-6z M4 15h6v1h-6z M5 16h6v1h-6z M6 17h6v1h-6z M7 18h5v1h-5z M8 19h4v1h-4z M9 20h3v1h-3z"/>
+    </svg>
+  </button>
   <a class="nav-link" href="home.html">门厅</a>
   <a class="nav-link is-current" href="mailbox.html">信箱</a>
 </nav>
@@ -190,6 +195,7 @@
 </div>
 
 <script src="store.js"></script>
+<script src="arrival.js"></script>
 <script src="lib/lz-string.min.js"></script>
 <script src="share.js"></script>
 <script>
@@ -468,6 +474,10 @@
 
     var card = document.createElement("article");
     card.className = "letter";
+    /* 到期且没看过 → 播一次入场动效（删信后重画不会再播，因为已标记看过） */
+    if (window.Arrival && Arrival.isNew(letter.id)) {
+      card.classList.add("is-arriving");
+    }
     card.tabIndex = 0;
     card.setAttribute("role", "button");
     card.setAttribute("data-id", letter.id);
@@ -491,7 +501,7 @@
       top.className = "letter-top";
       var idx = document.createElement("span");
       idx.className = "letter-idx";
-      idx.textContent = "01 / 最近的一封";
+      idx.textContent = "01 / 最先到期的一封";
       top.appendChild(idx);
       top.appendChild(seal);
 
@@ -561,6 +571,12 @@
 
     /* 全部摆完，统一按顺序刷一遍从浅到深的底色 */
     paintCardColors();
+
+    /* 来信提醒：看过之后标记，门厅红点随之灭；已授权就补一次通知 */
+    if (window.Arrival) {
+      Arrival.markAllSeen();
+      Arrival.notify();
+    }
   }
 
   /* ---------- 拆信层：封着 / 提前拆确认 / 信纸拆开 / 回收 ---------- */
@@ -772,7 +788,7 @@
   var shareToast = document.getElementById("share-toast");
   var shareBtn = document.getElementById("env-share-btn");
   var shareToastTimer = null;
-  var SHARE_WARN_LONG = "链接较长，微信/短信可能发不全，建议改用「复制正文」。";
+  var SHARE_WARN_LONG = "链接较长，微信/短信可能发不全，已把「复制正文」设为主操作。";
   var SHARE_WARN_LOCAL = "现在生成不了链接：请用线上网址（或 localhost）打开信箱，直接双击 html 文件不行。";
 
   function showShareToast(msg) {
@@ -783,6 +799,14 @@
       shareToast.hidden = true;
       shareToastTimer = null;
     }, 2600);
+  }
+
+  /* 12/17：超长链接时把「复制正文」提升为主按钮、「复制链接」降为次按钮。
+     只换 class 和文案，两个按钮各自的 click 监听照旧，不用重新绑定。 */
+  function setPrimaryCopy(isText) {
+    shareCopyText.className = isText ? "btn-primary" : "btn-plain";
+    shareCopy.className = isText ? "btn-plain" : "btn-primary";
+    shareCopy.textContent = isText ? "复制链接（可能发不全）" : "复制链接";
   }
 
   function openShare() {
@@ -796,17 +820,23 @@
       shareWarn.textContent = SHARE_WARN_LOCAL;
       shareWarn.hidden = false;
       shareCopy.disabled = true;
+      setPrimaryCopy(false);
     } else if (url.length > Share.LIMITS.maxUrl) {
       shareWarn.textContent = SHARE_WARN_LONG + "（当前 " + url.length + " 字符）";
       shareWarn.hidden = false;
       shareCopy.disabled = false;
+      setPrimaryCopy(true);
     } else {
       shareWarn.hidden = true;
       shareCopy.disabled = false;
+      setPrimaryCopy(false);
     }
     shareMask.style.display = "flex";
     syncPageInert();          /* 分享面板打开时，拆信层本身也设 inert，Tab 不出面板 */
-    if (url) { shareCopy.focus(); } else { shareClose.focus(); }
+    /* 焦点给当前的主按钮：超长给「复制正文」，正常给「复制链接」，没链接给关闭 */
+    var focusTarget = !url ? shareClose
+      : (url.length > Share.LIMITS.maxUrl ? shareCopyText : shareCopy);
+    focusTarget.focus();
   }
 
   function closeShare(restoreFocus) {
@@ -847,6 +877,21 @@
 
   renderList();
 })();
+
+/* 返回按钮：有站内来路就退回上一页；没有就回门厅 */
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest('.back-btn');
+  if (!btn) return;
+
+  var fromSite = false;
+  try {
+    var ref = document.referrer;
+    fromSite = !!ref && new URL(ref).origin === location.origin;
+  } catch (_) {}
+
+  if (fromSite && history.length > 1) history.back();
+  else location.assign('home.html');
+});
 </script>
 
 </body>

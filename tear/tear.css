@@ -50,21 +50,14 @@
   user-select: none;
 }
 
-/* 唯一的退路：左上角 */
-.tear-back {
-  position: absolute;
+/* 唯一的退路：左上角。用和 write 页返回键同一个 .back-btn，外观/圆扫填充全继承 style.css。
+   这里只覆盖定位：撕纸浮层里放到左上角，其余一个属性都不改，保证两页一模一样。 */
+.tear-overlay .back-btn {
   top: 18px;
   left: 20px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink, #2b2823);
-  font: var(--f-small, 13px) / 1.8 "Ark Pixel", "Courier New", monospace;
-  text-shadow: 2px 2px 0 rgba(255, 255, 255, .5);   /* 压在粉色天空上才看得清 */
-  cursor: pointer;
 }
 
-/* 纸下面那个「写完了」按钮（原来样式写死在 JS 里，挪到这里好改） */
+/* 纸下面那个「写完了」按钮（和左上角返回键互不干扰） */
 .tear-done {
   font-family: inherit;
   font-size: 24px;
@@ -88,11 +81,64 @@
   box-shadow: 1px 1px 0 var(--ink, #2b2823);
 }
 
+/* 写完后的三种结局选择：撕/烧并排第一行，「改文字」缩小居中放在下一行 */
+.tear-choice {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: center;
+  align-items: center;
+  gap: 18px 20px;
+}
+.tear-choice[hidden] { display: none; }
+.tear-burn-btn {
+  background: #9e2148;
+  color: #fff0f4;
+  box-shadow: 4px 4px 0 var(--ink, #2b2823);
+}
+.tear-burn-btn:hover {
+  background: #7a1f3d;
+  color: #fff;
+}
+/* 改文字：次要操作，跨满两列独占第二行、按钮自身居中，字号缩小、颜色淡一点，别抢主按钮 */
+.tear-edit-btn {
+  grid-column: 1 / -1;
+  justify-self: center;
+  font-size: 14px;
+  padding: 6px 16px;
+  background: rgba(255, 240, 245, .6);
+  color: #5c4a72;
+  box-shadow: 3px 3px 0 rgba(92, 74, 114, .45);
+}
+
+/* 焦点落在纸上是为了让键盘 Enter/空格能动手；虚线框会盖住烧纸/撕纸画面，去掉它，提示交给下方文字 */
+.tear-paper:focus,
+.tear-paper:focus-visible { outline: none; }
+/* 选了撕/烧之后，那两颗按钮被隐藏，只剩「改文字」；用 hidden 而不是 display 覆盖 */
+.tear-done[hidden] { display: none; }
+@media (max-width: 480px) {
+  .tear-choice { column-gap: 12px; row-gap: 12px; }
+  .tear-done { font-size: 18px; padding: 10px 18px; }
+  .tear-edit-btn { font-size: 13px; padding: 5px 14px; }
+}
+
 /* ============ 舞台：只占位，不画东西，碎块都挂在它下面 ============ */
 .tear-paper {
   position: relative;
   width: var(--t-paper-w);
   height: var(--t-paper-h);
+}
+
+/* ============ 烧纸：点一下从落点烧，canvas 盖在纸上接管 ============
+   烧纸开始时给 .tear-paper 加 .is-burning：原纸碎块和划痕隐掉，
+   换成下面这张 canvas（它画着同样的纸和写下的字，烧穿处透明露背景）。 */
+.tear-paper.is-burning .tear-piece-wrap,
+.tear-paper.is-burning .tear-crack { opacity: 0; }
+.tear-burn-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 3;                 /* 压在碎块上面 */
+  image-rendering: pixelated; /* 整数像素硬边，不糊 */
+  pointer-events: none;       /* 点击还给覆盖层处理 */
 }
 
 /* ============ 碎块：每一块都是一整张纸，只是被裁成自己那一块 ============ */

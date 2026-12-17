@@ -91,14 +91,22 @@
     return decode(raw);
   }
 
-  /* 在本地信箱里找同一封信（正文 + 收件人 + 到期日都相同），防重复导入 */
+  /* 在本地信箱里找同一封信（正文 + 收件人 + 落款 + 写信日期 + 到期日都相同），防重复导入。
+     只比正文/收件人/到期日会把「同一段话写给不同的人」或「隔天重写的一模一样的信」误判成重复，
+     所以把 from 和 createdAt 也一起比；空值按空字符串对齐。 */
   function findDuplicate(letter) {
     if (typeof getLetters !== 'function' || !letter) { return null; }
     var list = getLetters();
     for (var i = 0; i < list.length; i++) {
       var x = list[i];
-      if (x.text === letter.text &&
+      /* createdAt 可能一边为空：分享信没带日期时，存进信箱会被补成当天。
+         这种情况跳过日期比对，靠正文/收件人/落款/到期日就够判定是同一封。 */
+      var createdAtSame = !letter.createdAt || !x.createdAt ||
+        String(x.createdAt) === String(letter.createdAt);
+      if (createdAtSame &&
+          x.text === letter.text &&
           String(x.to || '') === String(letter.to || '') &&
+          String(x.from || '') === String(letter.from || '') &&
           x.openAt === letter.openAt) {
         return x;
       }

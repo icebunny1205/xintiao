@@ -225,38 +225,53 @@ main {
   gap: 24px;
   justify-content: center;
   flex-wrap: wrap;
-  /* 按钮右下那块 8px 硬阴影是 box-shadow，不占布局高度，
+  /* 按钮右下那块 5px 粉色硬阴影是 box-shadow，不占布局高度，
      不预留就会压到下面那行隐私说明上 */
-  padding-bottom: 8px;
+  padding-bottom: 5px;
 }
 
 /* ============================================================
-   门厅按钮：粉白纸面 + 粗墨框 + 右下角一块硬阴影
+   门厅按钮：直角 4px 靛紫描边 + 奶油白面 + 内外硬阴影（12/17）
    ------------------------------------------------------------
-   12/09 按 C 座给的参考图改。原来那版是「一叠纸、按下去被压平」
-   （移植自 Uiverse.io by Madflows，MIT，terrible-catfish-72），
-   现在换成单层硬阴影：静止时影子错开 8px，悬停错开 4px，按下去贴平。
-   尺寸与原来的 .btn-primary 一致（4px 框 / 8px 阴影），全站按钮语言统一。
+   12/17 晚：去掉像素阶梯切角（clip-path / 内面伪元素那套），改回直角矩形；
+   描边用真 border: 4px solid #3B2D5C，阴影按 C 座指定：
+     inset 2px 2px 0 #fff（左上高光）
+     inset -2px -2px 0 #E8D9C8（右下内阴影）
+     5px 5px 0 #C95B8A（外层粉色硬阴影）
+   ::before 圆点扩散 / 跳字 / 按压位移三个动效全部保留；
+   文字强制 "Ark Pixel" 像素字，24px 不降档。
    ============================================================ */
 .btn-lobby {
-  --lobby-face:       #ffffff;   /* 静止：白色纸面 */
-  --lobby-fill:       #F4DDE7;   /* 悬停铺满色（用户指定） */
+  --lobby-face:  #FFF8E7;   /* 默认：奶油白 */
+  --lobby-fill:  #F7C5C7;   /* 悬停 / 按下铺满：粉（按下不再变黄） */
+  --lobby-ink:   #3B2D5C;   /* 文字 + 4px 描边，深靛紫 */
+  --lobby-shade: #C95B8A;   /* 外层粉色硬阴影 */
 
   position: relative;
-  overflow: hidden;          /* 12/16：把悬停时扩散的颜色圆裁在按钮框里 */
-  isolation: isolate;        /* 让圆点在按钮底色之上、文字之下 */
+  overflow: hidden;
+  isolation: isolate;        /* 让圆点在奶油白面之上、文字之下 */
   vertical-align: middle;
-  font-family: inherit;
+  display: inline-flex;      /* 锚点版也要和 button 一样把字垂直居中 */
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;     /* 锚点别冒出下划线 */
+  font-family: "Ark Pixel", monospace;   /* 强制像素字，不退到系统黑体 */
   font-size: 24px;
+  -webkit-font-smoothing: none;
+  line-height: 32px;         /* 锁死行高，按钮高度才收得住 */
   letter-spacing: 0;
-  width: clamp(200px, 38vw, 440px);
-  padding: 26px 34px;        /* 12/16：去掉 4px 墨框，padding 各多 4px 补回，整颗尺寸不变 */
+  width: clamp(200px, 38vw, 480px);
+  min-height: 64px;          /* 32 行高 + 24 内边距 + 8 描边 = 64，不低于 64 */
+  padding: 12px 12px;
   box-sizing: border-box;
   background: var(--lobby-face);
-  color: var(--ink);
-  border: 0;
-  border-radius: var(--radius);
-  box-shadow: 8px 8px 0 var(--ink);
+  color: var(--lobby-ink);
+  border: 4px solid var(--lobby-ink);
+  border-radius: 0;
+  box-shadow:
+    inset 2px 2px 0 #FFFFFF,
+    inset -2px -2px 0 #E8D9C8,
+    5px 5px 0 var(--lobby-shade);
   cursor: pointer;
   transition:
     transform 150ms cubic-bezier(0, 0, .58, 1),
@@ -264,16 +279,35 @@ main {
     background-color 150ms cubic-bezier(0, 0, .58, 1);
 }
 
-/* 鼠标进来：整块往右下挪 4px，影子跟着薄一半 —— 像被轻轻按了一下 */
-.btn-lobby:hover {
-  transform: translate(4px, 4px);
-  box-shadow: 4px 4px 0 var(--ink);
+/* 悬停时把内阴影再盖一层，保证铺满色上来后左上高光 / 右下内阴影仍看得见 */
+.btn-lobby::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 0;
+  box-shadow:
+    inset 2px 2px 0 #FFFFFF,
+    inset -2px -2px 0 #E8D9C8;
+  pointer-events: none;
 }
 
-/* 按下去：挪满 8px，影子贴平，手感是「压到底了」 */
+/* 鼠标进来：整块往右下挪 2px，5px 粉色硬阴影被压薄成 3px */
+.btn-lobby:hover {
+  transform: translate(2px, 2px);
+  box-shadow:
+    inset 2px 2px 0 #FFFFFF,
+    inset -2px -2px 0 #E8D9C8,
+    3px 3px 0 var(--lobby-shade);
+}
+
+/* 按下去：只挪满 5px 贴平阴影，颜色保持不变（不换黄） */
 .btn-lobby:active {
-  transform: translate(8px, 8px);
-  box-shadow: 0 0 0 var(--ink);
+  transform: translate(5px, 5px);
+  box-shadow:
+    inset 2px 2px 0 #FFFFFF,
+    inset -2px -2px 0 #E8D9C8,
+    0 0 0 var(--lobby-shade);
 }
 
 /* ============================================================
@@ -281,33 +315,32 @@ main {
    （Uiverse weak-firefox-5 的 .transition 圆点扩散效果，12/16 加）
    ------------------------------------------------------------
    只搬源码这一下：中间一颗半径 0 的圆，悬停时 500ms
-   cubic-bezier(0, 0, 0.2, 1) 撑大到盖住整颗，铺满色 #F4DDE7。
+   cubic-bezier(0, 0, 0.2, 1) 撑大到盖住整颗，铺满色走 --lobby-fill
+   （悬停 / 按下都是 #F7C5C7，按下不再变色）。
+   实现用 radial-gradient 的 background-size 从 0 0 长到 30em，
+   伪元素铺满内面，不会盖到 4px 靛紫描边。
    用伪元素做，不往按钮里塞 span，jump.js 照旧把字拆开跳动。
-   源码的深色底、渐变遮罩、按压缩小和 17px 字号都没搬 ——
-   按钮的尺寸、粉白纸面、墨框、硬阴影、像素字色号字号、按下位移全不变。
+   源码的深色底、渐变遮罩、按压缩小和 17px 字号都没搬。
    From Uiverse.io by cssbuttons-io - https://uiverse.io/cssbuttons-io/weak-firefox-5
    MIT License, Copyright (c) cssbuttons-io (cssbuttons.io)
    ============================================================ */
 .btn-lobby::before {
   content: "";
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0;
-  height: 0;
-  border-radius: 9999px;
-  background-color: var(--lobby-fill);
-  transform: translate(-50%, -50%);
-  transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
-  transition-duration: 500ms;
-  transition-property: width, height;
+  inset: 0;
   z-index: -1;
+  background-image: radial-gradient(circle closest-side,
+    var(--lobby-fill) 100%, transparent 100%);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 0 0;       /* 静止：中心一颗半径为 0 的圆 */
+  transition: background-size 500ms cubic-bezier(0, 0, 0.2, 1);
   pointer-events: none;
 }
 
-.btn-lobby:hover::before {
-  width: 30em;              /* 本按钮最宽 440px，30em(720px) 保证盖满四角 */
-  height: 30em;
+.btn-lobby:hover::before,
+.btn-lobby:focus-visible::before {
+  background-size: 30em 30em;   /* 24px 字 → 720px，足够盖满内面四角 */
 }
 
 /* ============================================================
@@ -321,6 +354,8 @@ main {
 .btn-lobby .jump-char {
   display: inline-block;
   vertical-align: baseline;    /* 不写的话行内块会顶到基线上面去，静止时字就歪了 */
+  font-family: "Ark Pixel", monospace;   /* 强制像素字，避免 span 继承时退化 */
+  -webkit-font-smoothing: none;
   transform: translateY(0);
 }
 
@@ -352,7 +387,8 @@ main {
   }
 }
 
-/* Tab 过来时要看得见（原版写的是 outline: none，那是给鼠标看的，这里不学） */
+/* Tab 过来时要看得见（没有 clip-path 了，outline 不会再被裁掉）
+   焦点只加外描边，颜色不再变黄 */
 .btn-lobby:focus-visible {
   outline: 4px solid var(--accent);
   outline-offset: 6px;
@@ -406,9 +442,9 @@ main {
   text-shadow: 2px 2px 0 rgba(255, 255, 255, .5);   /* 浅色描边，压在粉色天空上才清楚 */
 }
 
-/* 12/09 门厅按钮换成「粉白纸面 + 4px 墨框 + 8px 硬阴影」，
-   跟 .btn-primary / .btn-plain 是同一套尺寸语言。
-   完整定义在文件上方「门厅按钮：粉白纸面」那一段。 */
+/* 12/17 门厅按钮换成 Y2K 门面款「奶油白 + 4px 靛紫框 + 6px 粉阴影」，
+   不再跟 .btn-primary / .btn-plain 共用配色，但尺寸仍对齐。
+   完整定义在文件上方「门厅按钮：奶油白纸面」那一段。 */
 
 /* ---------- 写字页 ---------- */
 
@@ -2583,4 +2619,278 @@ main {
     transform: none !important;
     animation: none !important;
   }
+}
+
+/* ============================================================
+   返回按钮（像素风，浅/深两版）· 1216
+   浅色放顶部导航左侧，深色放弹窗/遮罩上。
+   HTML 用样张 sandbox/返回按钮-样张.html 里验证过的 svg。
+   ============================================================ */
+/* 给导航建立定位基准；导航本身外观不变 */
+.nav { position: relative; }
+
+.back-btn {
+  position: absolute;
+  left: 12px; top: 8px;
+  width: 48px; height: 48px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0;
+  background: #FCEBF0;
+  border: 2px solid #7A1F3D;
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #7A1F3D;
+  color: #7A1F3D;
+  cursor: pointer;
+  z-index: 20;
+  -webkit-tap-highlight-color: transparent;
+}
+.back-btn svg { width: 24px; height: 24px; display: block; }
+
+@media (hover: hover) {
+  .back-btn:hover { background: #F7C5C7; }
+}
+.back-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 #7A1F3D;
+}
+.back-btn:focus-visible {
+  outline: 2px dashed #7A1F3D;
+  outline-offset: 2px;
+}
+
+/* 深色遮罩 / 弹窗上用的版本 */
+.back-btn.is-dark {
+  background: #383B4A;
+  border-color: #1B1D26;
+  color: #FCEBF0;
+  box-shadow: 2px 2px 0 #1B1D26;
+}
+.back-btn.is-dark:hover { background: #4A4E61; }
+.back-btn.is-dark:focus-visible { outline-color: #FCEBF0; }
+
+/* ============================================================
+   返回按钮 · 圆形填充悬停效果 · 1216
+   只作用于浅色 .back-btn，深色版和其它按钮不受影响。
+   大圆初始藏在右下角，悬停时扫到左上盖满整个按钮，按下变深。
+   注：position 沿用上面的 absolute（不改成 relative），否则按钮会从导航左侧掉下来。
+   ============================================================ */
+.back-btn:not(.is-dark) {
+  overflow: hidden;
+  background: transparent;      /* 底色交给圆来填 */
+  transition: color 0.5s;
+}
+.back-btn:not(.is-dark)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  background: #F7C5C7;
+  width: 200px;
+  height: 150px;
+  border-radius: 50%;
+  top: 100%;                    /* 初始藏在右下角外 */
+  left: 100%;
+  transition: all 0.7s;
+}
+@media (hover: hover) {
+  .back-btn:not(.is-dark):hover::before { top: -30px; left: -30px; }
+  .back-btn:not(.is-dark):hover { color: #fff; }
+}
+.back-btn:not(.is-dark):active::before {
+  background: #E99BB0;
+  transition: background 0s;
+}
+
+/* ============================================================
+   来信提醒 · 门厅红点 + 通知开关 · 1217
+   ------------------------------------------------------------
+   红点只在「有到期没看过的信」时出现（arrival.js 的 hasNew）。
+   像素方块、直角、硬边，跟着像素字的 12 倍数走。
+   ============================================================ */
+.nav-mail { position: relative; }
+.mail-dot {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  width: 12px;
+  height: 12px;
+  background: #FF3B6B;
+  border: 2px solid #7A1F3D;
+  box-shadow: 2px 2px 0 #7A1F3D;
+  z-index: 2;                 /* 压在导航的 hover 填充块上面 */
+  pointer-events: none;       /* 点红点等于点「信箱」 */
+}
+.mail-dot[hidden] { display: none; }
+
+.notify-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+.notify-row[hidden] { display: none; }
+.notify-toggle {
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 8px 16px;
+  color: #7A1F3D;
+  background: transparent;
+  border: 2px solid #7A1F3D;
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #7A1F3D;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) steps(2, end),
+              color var(--dur-fast) steps(2, end);
+}
+.notify-toggle:hover:not(:disabled) { background: #7A1F3D; color: #FEF0F4; }
+.notify-toggle:disabled { opacity: .55; cursor: default; }
+.notify-toggle:focus-visible { outline: 4px solid #9E2148; outline-offset: 2px; }
+.notify-note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  text-shadow: 2px 2px 0 rgba(255, 255, 255, .5);
+}
+
+/* ============================================================
+   来信提醒 · 信箱新到卡片的入场动效 · 1217
+   ------------------------------------------------------------
+   只对「到期且没看过」的卡播一次：从下往上错 12px 淡入，
+   像素风用 steps() 硬切，不做平滑位移，不碰 transform 缩放。
+   ============================================================ */
+@keyframes letter-arrive {
+  from { opacity: 0; translate: 0 12px; }
+  to   { opacity: 1; translate: 0 0; }
+}
+.letter.is-arriving {
+  animation: letter-arrive 240ms steps(3, end) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .letter.is-arriving { animation: none; }
+}
+
+/* ============================================================
+   12/17 门厅换门面背景 + 按钮浮到画面中下部
+   ------------------------------------------------------------
+   - 全站 body 背景（img/lobby-bg.webp）三页共用，不能直接换；
+     这里只给门厅 body.page-home 覆盖成 TIME MAILBOX 那张门面图，
+     写信页 / 信箱页 / 分享页保持原样。
+   - .lobby-stage 是按钮 + 来信提醒的共同定位层：
+       top 70% / left 48% / width min(38%,480px) / translate(-50%,-50%)
+     left 取 48% 略偏左，避开门面图右侧的 LOADING 小窗；
+     宽度收到 38%/480px 后左右更不会碰到两侧的复古小窗口。
+     top 从 78% 抬回 70%，是为了让「按钮 + 提醒」整组停在落日上方，
+     不压住画面下缘的落日和城市剪影。
+   - 两颗按钮等宽并排、间距 32px；按钮本体 12/17 晚改成直角 4px 靛紫描边
+     （奶油白 #FFF8E7 + 内高光/内阴影 + 5px #C95B8A 粉硬阴影），
+     悬停圆形铺满、跳字、按压位移三个动效保留。
+   - 来信提醒贴在按钮下方 12px，水平居中；浏览器不支持通知时保持隐藏。
+   ============================================================ */
+
+/* 只换门厅的背景图。
+   12/17：用户要整张图都塞进来，不再用 cover 裁边 → contain 等比缩放 + 底部对齐；
+   空出来的上方用「图片顶部边缘色」铺一层渐变，在图片顶边那条线刚好收口，
+   所以宽屏、手机都看不到被切掉的标题，也不会有一条突兀的分界线。
+
+   换图只要改这四个变量：
+     --lobby-bg      图片路径
+     --lobby-bg-h    图片高度占视口宽度的比例（图高/图宽 × 100vw）
+     --lobby-sky-top 渐变起始色（比边缘色略浅一点）
+     --lobby-sky-edge 渐变收口色，必须等于图片顶部边缘色
+   横图 1920×933 → 48.6vw；竖图 768×1024 → 133.3vw。
+   写信/信箱/读信页仍用 body 原来的 cover。 */
+body.page-home {
+  --lobby-bg: url("img/lobby-bg-time.png");
+  --lobby-bg-h: 48.6vw;        /* 933 / 1920 × 100vw */
+  --lobby-sky-top: #728BFE;
+  --lobby-sky-edge: #728CFE;
+  background-color: var(--lobby-sky-edge);
+  background-image:
+    var(--lobby-bg),
+    linear-gradient(180deg,
+      var(--lobby-sky-top) 0%,
+      var(--lobby-sky-edge) calc(100% - var(--lobby-bg-h)),
+      var(--lobby-sky-edge) 100%);
+  background-repeat: no-repeat;
+  background-position: center bottom, center center;
+  background-size: contain, cover;
+}
+
+/* 按钮 + 提醒的共同定位层：中心钉在 70% 高度（落在落日上方） */
+body.page-home .lobby-stage {
+  position: absolute;
+  top: 70%;
+  left: 48%;
+  width: min(38%, 480px);
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+
+/* 按钮行：等宽并排、间距 32px；不再自己绝对定位。
+   5px 粉色硬阴影现在直接写在按钮的 box-shadow 上，这里只需预留 5px 底边。 */
+body.page-home .lobby-actions {
+  display: flex;
+  gap: 32px;
+  justify-content: center;
+  flex-wrap: nowrap;
+  padding-bottom: 5px;   /* 给 5px 粉色硬阴影留位置 */
+}
+
+/* 来信提醒：贴在按钮行下方，水平居中；样式沿用 .notify-row 原定义 */
+body.page-home .notify-row {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 12px;
+  justify-content: center;
+}
+
+/* 两颗按钮平分容器宽度；特异度压过 600px 媒体查询里的 width:100%。
+   padding / 字号都由 .btn-lobby 统一给，这里不再覆盖，24px 像素字才不会被降档。 */
+body.page-home .lobby-actions .btn-lobby {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
+/* 窄屏：定位层放宽到 88%（48% 太窄，两个按钮放不下），依旧并排 */
+@media (max-width: 600px) {
+  /* 手机换成竖版门面图：768×1024（3:4），同样 contain 等比完整显示。
+     133.3vw = 1024 / 768 × 100vw，渐变在这个高度收口，正好贴住图片顶边。 */
+  body.page-home {
+    --lobby-bg: url("img/lobby-bg-time-mobile.png");
+    --lobby-bg-h: 133.3vw;
+    --lobby-sky-top: #6E93EC;
+    --lobby-sky-edge: #5D89E9;   /* 取自竖图顶部边缘 */
+  }
+  body.page-home .lobby-stage {
+    width: min(88vw, 500px);   /* 用 vw 锁定视口宽度，避免百分比被父级撑大 */
+    left: 50%;
+  }
+  /* 字号保持 24px 像素字不降档，只收紧左右内边距给五个字腾位置；
+     上下内边距压回 12px，对齐 64px 的统一高度（基础 <=600px 规则写的是 18px） */
+  body.page-home .lobby-actions .btn-lobby {
+    padding: 12px 6px;
+  }
+}
+
+/* 超窄屏（≤360px）再让一点：24px 字不降档，靠放宽定位层 + 收间距/内边距，
+   避免「说完，撕掉」折成两行把按钮撑高。 */
+@media (max-width: 360px) {
+  body.page-home .lobby-stage { width: 94vw; }
+  body.page-home .lobby-actions { gap: 12px; }
+  body.page-home .lobby-actions .btn-lobby {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+}
+
+/* 12/17：新门面图自带 "TIME MAILBOX / KEEP IT OR TEAR IT" 大标语，
+   原来的中文 slogan 压在英文字上两层都看不清，门厅页先隐藏。
+   想恢复：把下面这行的 display:none 删掉即可（其他页面 slogan 不受影响）。 */
+body.page-home .lobby-slogan {
+  display: none;
 }

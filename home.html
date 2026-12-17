@@ -6,23 +6,32 @@
 <title>门厅 · 信条</title>
 <!-- A-13：先把像素字体拉下来，首屏标题不先从宋体跳一下 -->
 <link rel="preload" href="fonts/ark-12px-zh.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="tear/tear.css">
+<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="tear/tear.css?v=3">
 </head>
-<body>
+<body class="page-home">
 
 <nav class="nav">
   <a class="nav-link is-current" href="home.html">门厅</a>
-  <a class="nav-link" href="mailbox.html">信箱</a>
+  <a class="nav-link nav-mail" href="mailbox.html" id="nav-mail">信箱<span class="mail-dot" id="mail-dot" hidden aria-hidden="true"></span></a>
 </nav>
 
 <main class="lobby">
   <section class="lobby-card">
     <p class="lobby-slogan">「有些话，现在不能说<br>——但也不该就这么丢了」</p>
 
-    <div class="lobby-actions">
-      <button class="btn-lobby" type="button" onclick="location.href='write.html'">寄给未来</button>
-      <button class="btn-lobby" type="button" onclick="Tear.open()">说完，撕掉</button>
+    <!-- 12/17：按钮 + 来信提醒一起钉在画面中下部，提醒贴在两颗按钮正下方 -->
+    <div class="lobby-stage">
+      <div class="lobby-actions">
+        <a class="btn-lobby" href="write.html">寄给未来</a>
+        <button class="btn-lobby" type="button" onclick="Tear.open()">说完，撕掉</button>
+      </div>
+
+      <!-- 来信提醒：只有浏览器支持桌面通知时才显示这个开关 -->
+      <div class="notify-row" id="notify-row" hidden>
+        <button class="notify-toggle" type="button" id="notify-toggle">开启来信提醒</button>
+        <span class="notify-note" id="notify-note"></span>
+      </div>
     </div>
 
     <!-- A-12：两条路差在哪，读这一行就能选 -->
@@ -34,8 +43,58 @@
 
 <div id="tear-mount"></div>
 
+<script src="store.js"></script>
+<script src="arrival.js"></script>
 <script src="tear/tear.js"></script>
 <script src="jump.js"></script>
+<script>
+/* 门厅来信提醒：有到期没看过的信，信箱导航挂红点；开提醒后到期弹一次桌面通知 */
+(function () {
+  var dot = document.getElementById("mail-dot");
+  var row = document.getElementById("notify-row");
+  var btn = document.getElementById("notify-toggle");
+  var note = document.getElementById("notify-note");
+
+  function paintDot() {
+    if (dot) { dot.hidden = !(window.Arrival && Arrival.hasNew()); }
+  }
+
+  paintDot();
+  /* 已经授权过的：进页面时若有新到期信，顺手补一次通知 */
+  if (window.Arrival && Arrival.permission && Arrival.permission() === "granted") {
+    Arrival.notify();
+  }
+
+  if (!window.Arrival || !Arrival.support()) { return; }
+
+  function paintBtn() {
+    var p = Arrival.permission();
+    if (p === "granted") {
+      btn.textContent = "来信提醒已开";
+      btn.disabled = true;
+      note.textContent = "有信到期会弹通知";
+    } else if (p === "denied") {
+      btn.textContent = "通知被浏览器拦了";
+      btn.disabled = true;
+      note.textContent = "要去浏览器设置里改";
+    } else {
+      btn.textContent = "开启来信提醒";
+      btn.disabled = false;
+      note.textContent = "";
+    }
+  }
+
+  paintBtn();
+  row.hidden = false;
+
+  btn.addEventListener("click", function () {
+    Arrival.requestPermission(function (p) {
+      paintBtn();
+      if (p === "granted") { Arrival.notify(); paintDot(); }
+    });
+  });
+})();
+</script>
 
 </body>
 </html>

@@ -31,6 +31,9 @@
   .read-msg { margin: 12px 0 0; font-size: 12px; line-height: 1.8; color: #CA3064; }
   .read-msg[hidden] { display: none; }
 
+  /* 12/17：提前拆确认框里的提示词——把「由收信人自己决定」点明 */
+  .env-confirm-tip { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: #AB5870; }
+
   /* 提前拆确认出现时：把信封下的提示收起来，只留信封 + 确认框 */
   .env-mask.is-confirming .env-hint { display: none; }
 
@@ -65,7 +68,7 @@
     inset: auto;
     width: 100%;
     height: auto;
-    max-height: 52vh;
+    max-height: 72vh;         /* 正文放大到 24px 后，给信纸更多可读高度 */
     overflow: auto;
     padding: 24px 24px 16px;
     background: #FEF0F4;
@@ -94,8 +97,8 @@
     height: auto;
     margin: 0;
     overflow: visible;
-    font-size: 12px;
-    line-height: 1.9;
+    font-size: 24px;          /* 分享信的正文是全站正文档，12px 读长信太吃力 */
+    line-height: 1.6;
     color: #7A2F45;
   }
   body.page-read .env-line {
@@ -156,6 +159,11 @@
 <body class="page-read">
 
 <nav class="nav" id="site-nav">
+  <button class="back-btn" type="button" aria-label="返回">
+    <svg viewBox="0 0 21 21" aria-hidden="true" focusable="false" shape-rendering="crispEdges" fill="currentColor">
+      <path d="M9 0h3v1h-3z M8 1h4v1h-4z M7 2h5v1h-5z M6 3h6v1h-6z M5 4h6v1h-6z M4 5h6v1h-6z M3 6h6v1h-6z M2 7h5v1h-5z M1 8h19v1h-19z M0 9h21v3h-21z M1 12h19v1h-19z M2 13h5v1h-5z M3 14h6v1h-6z M4 15h6v1h-6z M5 16h6v1h-6z M6 17h6v1h-6z M7 18h5v1h-5z M8 19h4v1h-4z M9 20h3v1h-3z"/>
+    </svg>
+  </button>
   <a class="nav-link" href="home.html">门厅</a>
   <a class="nav-link" href="mailbox.html">信箱</a>
 </nav>
@@ -214,9 +222,10 @@
     <p class="env-hint" id="env-hint">点信封拆开</p>
 
     <!-- 未到期想提前拆：先确认一次（复用 style.css 的 .env-confirm） -->
-    <div class="env-confirm" id="env-confirm" role="alertdialog" aria-modal="true" aria-labelledby="env-confirm-title" aria-describedby="env-warn" hidden>
+    <div class="env-confirm" id="env-confirm" role="alertdialog" aria-modal="true" aria-labelledby="env-confirm-title" aria-describedby="env-warn env-confirm-tip" hidden>
       <h3 id="env-confirm-title">还没到日子，现在拆吗？</h3>
       <p class="env-warn" id="env-warn"></p>
+      <p class="env-confirm-tip">这是发信人分享给你的信，要不要提前拆，由你决定。</p>
       <div class="env-confirm-actions">
         <button class="btn-plain" type="button" id="env-confirm-cancel">先留着</button>
         <button class="btn-primary" type="button" id="env-confirm-ok">确定拆开</button>
@@ -678,6 +687,21 @@
   if (siteNav) { siteNav.setAttribute('inert', ''); }
   env.focus();
 })();
+
+/* 返回按钮：有站内来路就退回上一页；分享链接直接进来就回门厅，不跳出站外 */
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest('.back-btn');
+  if (!btn) return;
+
+  var fromSite = false;
+  try {
+    var ref = document.referrer;
+    fromSite = !!ref && new URL(ref).origin === location.origin;
+  } catch (_) {}
+
+  if (fromSite && history.length > 1) history.back();
+  else location.assign('home.html');
+});
 </script>
 
 </body>

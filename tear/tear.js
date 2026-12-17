@@ -20,6 +20,12 @@
   var GAP        = 7;      /* 每撕一次，碎块往外弹开多少 px */
   var CLOSE_AFTER = 1100;  /* 掉完之后隔多少毫秒关掉覆盖层 */
 
+  /* 烧纸（和撕纸并列的另一个结局） */
+  var BURN_CELL     = 12;   /* 像素格边长 */
+  var BURN_DURATION = 4.5;  /* 整张烧尽的秒数 */
+  var BURN_TAIL     = 3.4;  /* 火线扫过后彻底烧穿还要的距离 */
+  var BURN_SPARK_MS = 16;   /* 烧纸每帧间隔 */
+
   var NS = 'http://www.w3.org/2000/svg';
 
   /* ================= 状态（每次 open 都重置） ================= */
@@ -30,6 +36,9 @@
   var fringe  = null;
   var draft   = null;   /* 写字的输入框 */
   var hint    = null;   /* 纸下面那行字 */
+  var choice  = null;   /* 写完后的选择：撕掉 / 烧掉 / 改文字 三个按钮 */
+  var doneBtn = null;   /* 「写完了」按钮，选完结局后藏掉 */
+  var tearBtn = null, burnBtn = null, editBtn = null;
 
   var pieces = [];      /* 纸被分成的块，每块是一个多边形 */
   var cracks = [];      /* 已经撕成的裂痕 */
@@ -40,7 +49,20 @@
   var onDone = null;    /* 撕完要不要做点什么（一般不用） */
   var savedScroll = ''; /* 进来之前页面锁没锁滚动，出去要还原 */
 
-  /* writing 正在写字 | ready 可以撕 | torn 撕过 | falling 正在掉 | done 掉完了 */
+  /* 烧纸用的状态（和撕纸互不干扰，各自一套） */
+  var burnCv = null, burnCtx = null;   /* 接管纸面的 canvas */
+  var burnDist = null;                 /* 每格到火源的扰动距离 */
+  var burnMaxDist = 1, burnSpeed = 1;  /* 最远距离 & 火线速度 */
+  var burnT = 0;                       /* 已烧秒数 */
+  var burnOn = false;                  /* 是否正在烧 */
+  var burnTimer = 0;
+  var burnSparks = [];
+  var burnFireCells = [];
+  var burnCols = 0, burnRows = 0;      /* 纸被切成几格 */
+  var burnW = 0, burnH = 0;            /* canvas 像素尺寸 */
+
+  /* writing 写字 | choosing 选撕/烧 | ready 可撕 | aiming 点纸选起火点
+     torn 撕过 | falling 正在掉 | burning 正在烧 | done 结束 */
   var state = 'writing';
 
   /* ================= 几何工具 ================= */
@@ -211,15 +233,62 @@
     paper.style.height = Math.max(minH, Math.min(maxH, need)) + 'px';
   }
 
-  /* ================= 写完了：字从输入框搬进纸里 ================= */
+  /* ================= 写完了：字从输入框搬进纸里，弹出两种结局选择 ================= */
   function lockText() {
     draftText  = draft.value;
     textScroll = draft.scrollTop;
     draft.remove();
     draft = null;
     buildPaper();
+    doneBtn.hidden = true;           /* 「写完了」用完就藏掉 */
+    state = 'choosing';              /* 等用户在「撕掉 / 烧掉」里选一个 */
+    choice.hidden = false;           /* 显示两个按钮 */
+    hint.textContent = '选择怎么处理这张纸：';
+  }
+
+  /* 回到写字：把碎块收掉、输入框放回去，字一个不动。
+     从「撕掉 / 烧掉」的选择态和选完之后、还没真正动手之前都能回。 */
+  function backToEdit() {
+    if (state !== 'choosing' && state !== 'ready' && state !== 'torn' && state !== 'aiming') return;
+    stopBurn();                      /* 万一点了烧又反悔，先把火停掉 */
+    pieces.forEach(function (p) { p.wrap.remove(); });
+    pieces = [];
+    cracks = [];
+    pts = [];
+    layer.classList.remove('is-on');
+    choice.hidden = true;
+    tearBtn.hidden = false; burnBtn.hidden = false;   /* 下次写完还是三颗按钮 */
+    doneBtn.hidden = false;
+    state = 'writing';
+
+    draft = document.createElement('textarea');
+    draft.className = 'tear-draft';
+    draft.placeholder = '想说什么，就写在这里。';
+    draft.value = draftText;
+    paper.insertBefore(draft, layer);
+    buildPaper();                    /* 纸的底纹画在碎块上，输入框是透明的：必须重建一整块，否则只剩字、纸不见了 */
+    pieces.forEach(function (p) { p.txt.textContent = ''; });  /* 字交给透明输入框显示，碎块只当白纸底纹；否则改字时新旧字会重叠成双影 */
+    draft.addEventListener('input', fitPaperSize);
+    hint.textContent = '写完再选：撕掉，或烧掉。都不留下。';
+    fitPaperSize();
+    draft.focus();
+    try { draft.setSelectionRange(draft.value.length, draft.value.length); } catch (e) {}
+  }
+
+  function chooseTear() {
+    if (state !== 'choosing') return;
+    tearBtn.hidden = true; burnBtn.hidden = true;   /* 结局按钮收起来，「改文字」留着 */
     state = 'ready';
-    hint.textContent = '划三次，把这张纸撕碎！';
+    hint.textContent = '划三次撕碎它：拖拽划开，或按 Enter / 空格';
+    paper.focus();
+  }
+
+  function chooseBurn() {
+    if (state !== 'choosing') return;
+    tearBtn.hidden = true; burnBtn.hidden = true;
+    state = 'aiming';
+    hint.textContent = '点纸选起火点，或按 Enter / 空格从中间烧起';
+    paper.focus();
   }
 
   /* ================= 撕 ================= */
@@ -265,6 +334,15 @@
     if (!drawing) return;
     drawing = false;
 
+    /* 选了「烧掉」后进入 aiming：点纸一下 → 从落点起火 */
+    if (state === 'aiming') {
+      layer.classList.remove('is-on');
+      var at = pts[0];
+      pts = [];
+      startBurn(at.x, at.y);
+      return;
+    }
+
     var dir = isThrough() || spanEnough();
     if (!dir) { layer.classList.remove('is-on'); pts = []; return; }
 
@@ -298,6 +376,9 @@
     void paper.offsetWidth;
     layout();
     state = 'torn';
+    if (cracks.length < MAX_TEARS) {
+      hint.textContent = '再划 ' + (MAX_TEARS - cracks.length) + ' 道：拖拽，或继续按 Enter / 空格';
+    }
 
     if (cracks.length >= MAX_TEARS) {
       state = 'falling';
@@ -323,10 +404,199 @@
     }, 1500);
   }
 
+  /* ================= 烧纸（并列的另一个结局） =================
+     点纸的某一格 → 火从那格起，按到火源的距离向外蔓延，
+     约 BURN_DURATION 秒整张烧尽。烧的是同一张纸：canvas 上照 tear.css
+     画一遍纸面/像素边框/写下的字，烧穿的格子 clearRect 露出背景图。 */
+
+  var BURN_C = {
+    paper:   '#fcfbf7', ink:     '#5c4a72',
+    edgeOut: '#a18c9b', edgeMid: '#e1bad0', edgeIn: '#7a6795',
+    charYel: '#e8a0b8', charRed: '#9e2148', charDk:  '#4a2337',
+    fireOut: '#ef5b7e', fireMid: '#ff8a5b', fireCore:'#ffd15c'
+  };
+
+  function burnHash(c, r) {
+    var n = c * 374761393 + r * 668265263;
+    n = (n ^ (n >> 13)) * 1274126177;
+    return ((n ^ (n >> 16)) >>> 0) / 4294967295;
+  }
+
+  /* 建距离场：每格到火源的距离（带固定噪声 → 火线是不规则锯齿，不是完美圆） */
+  function buildBurnDist(fc, fr) {
+    burnDist = new Float32Array(burnCols * burnRows);
+    burnMaxDist = 0.0001;
+    for (var r = 0; r < burnRows; r++) {
+      for (var c = 0; c < burnCols; c++) {
+        var dx = c - fc, dy = r - fr;
+        var d = Math.sqrt(dx * dx + dy * dy);
+        var noise = (burnHash(c, r) - 0.5) * 1.6 + Math.sin(c * 0.55 + r * 0.31) * 0.45;
+        d = Math.max(0, d + noise);
+        burnDist[r * burnCols + c] = d;
+        if (d > burnMaxDist) burnMaxDist = d;
+      }
+    }
+    burnSpeed = (burnMaxDist + BURN_TAIL) / BURN_DURATION;
+  }
+
+  /* 在 canvas 上画一张完好的纸：纸面 + 三层像素边框 + 用户写下的字 */
+  function drawBurnPaper() {
+    burnCtx.clearRect(0, 0, burnW, burnH);
+    burnCtx.fillStyle = BURN_C.paper;
+    burnCtx.fillRect(0, 0, burnW, burnH);
+
+    /* 三层像素边框，和 tear.css 的 border-image 同一套颜色/宽度 */
+    burnCtx.fillStyle = BURN_C.edgeOut;
+    burnCtx.fillRect(0, 0, burnW, 2); burnCtx.fillRect(0, burnH - 2, burnW, 2);
+    burnCtx.fillRect(0, 0, 2, burnH); burnCtx.fillRect(burnW - 2, 0, 2, burnH);
+    burnCtx.fillStyle = BURN_C.edgeMid;
+    burnCtx.fillRect(2, 2, burnW - 4, 6); burnCtx.fillRect(2, burnH - 8, burnW - 4, 6);
+    burnCtx.fillRect(2, 2, 6, burnH - 4); burnCtx.fillRect(burnW - 8, 2, 6, burnH - 4);
+    burnCtx.fillStyle = BURN_C.edgeIn;
+    burnCtx.fillRect(8, 8, burnW - 16, 4); burnCtx.fillRect(8, burnH - 12, burnW - 16, 4);
+    burnCtx.fillRect(8, 8, 4, burnH - 16); burnCtx.fillRect(burnW - 12, 8, 4, burnH - 16);
+
+    /* 写下的字：照 .tear-piece-text 的排版（蓝紫、16px、1.8 行高、可达 28px 字号） */
+    if (!draftText) return;
+    burnCtx.fillStyle = BURN_C.ink;
+    burnCtx.font = '24px "Ark Pixel", "Courier New", monospace';
+    burnCtx.textBaseline = 'top';
+    var lh = 40, padX = 44, padY = 20;
+    var lines = draftText.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      burnCtx.fillText(lines[i], padX, padY + i * lh);
+    }
+  }
+
+  function burnStateOf(age) {
+    if (age < 0)          return null;
+    if (age < 0.7)        return 'charYel';  /* 火烤前缘 */
+    if (age < 1.7)        return 'fire';
+    if (age < BURN_TAIL)  return 'char';
+    return 'burned';
+  }
+
+  function burnRender() {
+    drawBurnPaper();                 /* 先画完好纸，再把烧掉的地方挖掉 */
+    var front = burnT * burnSpeed;
+    burnFireCells.length = 0;
+    var cw = burnW / burnCols, ch = burnH / burnRows;
+
+    for (var c = 0; c < burnCols; c++) {
+      for (var r = 0; r < burnRows; r++) {
+        var age = front - burnDist[r * burnCols + c];
+        var st = burnStateOf(age);
+        if (!st) continue;
+        var x = Math.floor(c * cw), y = Math.floor(r * ch);
+        var w = Math.ceil(cw) + 1, h = Math.ceil(ch) + 1;   /* +1 覆盖取整缝隙 */
+
+        if (st === 'burned') {
+          burnCtx.clearRect(x, y, w, h);      /* 烧穿 → 透明，露背景图 */
+        } else if (st === 'char') {
+          burnCtx.fillStyle = BURN_C.charDk;
+          burnCtx.fillRect(x, y, w, h);
+          if ((c + r) % 5 === 0) {
+            burnCtx.fillStyle = BURN_C.charRed;
+            burnCtx.fillRect(x, y + h - 4, w, 4);
+          }
+        } else if (st === 'charYel') {
+          burnCtx.fillStyle = BURN_C.charYel;
+          burnCtx.fillRect(x, y, w, h);
+        } else if (st === 'fire') {
+          burnFireCells.push([c, r]);
+          var blink = Math.floor(burnT * 12 + c + r) % 3;
+          burnCtx.fillStyle = blink === 0 ? BURN_C.fireOut : (blink === 1 ? BURN_C.fireMid : BURN_C.fireCore);
+          burnCtx.fillRect(x, y, w, h);
+          burnCtx.fillStyle = BURN_C.fireOut;
+          burnCtx.fillRect(x, y - 6, w, 6);   /* 火苗往上舔半格 */
+        }
+      }
+    }
+
+    /* 火星 */
+    for (var i = burnSparks.length - 1; i >= 0; i--) {
+      var s = burnSparks[i];
+      s.y -= s.vy;
+      s.x += s.vx + Math.sin((burnT + s.ph) * 6) * 0.6;
+      s.life -= 1;
+      if (s.life <= 0) { burnSparks.splice(i, 1); continue; }
+      burnCtx.fillStyle = s.c;
+      burnCtx.fillRect(Math.round(s.x), Math.round(s.y), s.s, s.s);
+    }
+  }
+
+  function burnEmitSparks() {
+    if (!burnFireCells.length) return;
+    var n = 2 + Math.floor(Math.random() * 3);
+    var cw = burnW / burnCols, ch = burnH / burnRows;
+    for (var i = 0; i < n; i++) {
+      var cell = burnFireCells[Math.floor(Math.random() * burnFireCells.length)];
+      var q = Math.random();
+      burnSparks.push({
+        x: cell[0] * cw + Math.random() * cw,
+        y: cell[1] * ch,
+        vx: (Math.random() - 0.5) * 0.8,
+        vy: 0.7 + Math.random() * 1.3,
+        s: Math.random() < 0.35 ? 4 : 6,
+        life: 20 + Math.floor(Math.random() * 18),
+        ph: Math.random() * 10,
+        c: q < 0.4 ? BURN_C.fireCore : (q < 0.75 ? BURN_C.fireMid : BURN_C.fireOut)
+      });
+    }
+  }
+
+  function burnTick() {
+    if (!burnOn) return;
+    burnT += 0.016;
+    if (Math.random() < 0.9) burnEmitSparks();
+    burnRender();
+    if (burnT > BURN_DURATION + 0.9) {
+      burnOn = false;
+      burnTimer = 0;
+      state = 'done';
+      hint.textContent = '没有了。';
+      setTimeout(function () {
+        close();
+        if (typeof onDone === 'function') onDone();
+      }, CLOSE_AFTER);
+    } else {
+      burnTimer = setTimeout(burnTick, BURN_SPARK_MS);
+    }
+  }
+
+  /* 从落点开始烧。fx/fy 是相对纸的比例坐标（0~1） */
+  function startBurn(fx, fy) {
+    if (burnOn || state !== 'aiming') return;
+    var rect = paper.getBoundingClientRect();
+    burnW = Math.round(rect.width);
+    burnH = Math.round(rect.height);
+    burnCols = Math.max(1, Math.round(burnW / BURN_CELL));
+    burnRows = Math.max(1, Math.round(burnH / BURN_CELL));
+
+    burnCv = document.createElement('canvas');
+    burnCv.className = 'tear-burn-canvas';
+    burnCv.width = burnW; burnCv.height = burnH;
+    burnCtx = burnCv.getContext('2d');
+    paper.appendChild(burnCv);
+    paper.classList.add('is-burning');   /* 隐掉原纸 */
+
+    var fc = Math.max(0, Math.min(burnCols - 1, Math.round(fx * burnCols)));
+    var fr = Math.max(0, Math.min(burnRows - 1, Math.round(fy * burnRows)));
+    buildBurnDist(fc, fr);
+    burnT = 0;
+    burnSparks = [];
+    state = 'burning';
+    hint.textContent = '';
+    burnRender();
+    burnOn = true;
+    burnTimer = setTimeout(burnTick, BURN_SPARK_MS);
+  }
+
   /* ================= 鼠标 ================= */
   function onDown(e) {
     if (state === 'writing') return;                 /* 写字的时候不撕 */
-    if (state === 'falling' || state === 'done') return;
+    if (state === 'choosing') return;                /* 还没选撕/烧，点纸不响应 */
+    if (state === 'falling' || state === 'done' || state === 'burning') return;
     if (e.target.closest && e.target.closest('button, a')) return;  /* 点退路不算撕 */
     drawing = true;
     pts = [toRatio(e)];
@@ -347,6 +617,48 @@
     drawLive();
   }
 
+  /* 停掉正在烧的火，并撤掉 canvas。close 和「改文字」都要用 */
+  function stopBurn() {
+    if (burnTimer) { clearTimeout(burnTimer); burnTimer = 0; }
+    burnOn = false;
+    burnSparks = []; burnFireCells = []; burnT = 0;
+    burnCv = null; burnCtx = null; burnDist = null;
+    if (paper) {
+      paper.classList.remove('is-burning');
+      var old = paper.querySelector('.tear-burn-canvas');
+      if (old) { old.remove(); }
+    }
+  }
+
+  /* ================= 键盘 =================
+     撕 / 烧两条路都能只用 Enter 或空格走完：
+     在 ready 态按一下 = 从中间划一道；在 aiming 态按一下 = 从中心起火。
+     真正在写字（writing）时完全不接管，回车照旧换行。 */
+  function onKey(e) {
+    if (!overlay) { return; }
+    /* torn：键盘撕过一道之后还在这一态，得让下面的每一道也能按出来 */
+    if (state !== 'ready' && state !== 'torn' && state !== 'aiming') { return; }
+    if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') { return; }
+    if (e.target && e.target.tagName === 'BUTTON') { return; }  /* 按钮自己处理，别按一次干两件事 */
+    e.preventDefault();
+
+    drawing = true;
+    if (state === 'ready' || state === 'torn') {
+      pts = [];
+      for (var i = 0; i <= 8; i++) {
+        pts.push({ x: i / 8, y: 0.44 + (Math.random() - .5) * 0.03 });
+      }
+      layer.classList.add('is-on');
+      drawLive();
+      finish();
+    } else {
+      pts = [{ x: 0.5, y: 0.5 }];   /* finish 的 aiming 分支会读第一点当火源 */
+      layer.classList.add('is-on');
+      drawLive();
+      finish();
+    }
+  }
+
   /* ================= 关掉覆盖层 ================= */
   function close() {
     if (!overlay) return;
@@ -354,12 +666,18 @@
     overlay.removeEventListener('pointermove', onMove);
     overlay.removeEventListener('pointerup', finish);
     overlay.removeEventListener('pointercancel', finish);
+    overlay.removeEventListener('keydown', onKey);
     window.removeEventListener('resize', fitPaperSize);   /* 不开就漏一个监听，下次打开会叠一层 */
     overlay.remove();
     overlay = null; paper = null; layer = null; line = null; fringe = null;
-    draft = null; hint = null;
+    draft = null; hint = null; choice = null; doneBtn = null;
+    tearBtn = null; burnBtn = null; editBtn = null;
     pieces = []; cracks = []; pts = [];
     drawing = false;
+
+    /* 收掉烧纸：停定时器、清 canvas 和状态 */
+    stopBurn();
+
     document.body.style.overflow = savedScroll;   /* 还原滚动 */
   }
 
@@ -391,14 +709,17 @@
     overlay.className = 'tear-overlay';
 
     var back = document.createElement('button');
-    back.className = 'tear-back';
+    back.className = 'back-btn';   /* 和 write 页返回键同一个 class，样式全在 style.css，效果永远一致 */
     back.type = 'button';
-    back.textContent = '算了，留着';
+    back.setAttribute('aria-label', '算了，留着');   /* 图标按钮：文字留给读屏软件 */
+    back.title = '算了，留着';                        /* 鼠标悬停显示提示 */
+    back.innerHTML = '<svg viewBox="0 0 21 21" aria-hidden="true" focusable="false" shape-rendering="crispEdges" fill="currentColor"><path d="M9 0h3v1h-3z M8 1h4v1h-4z M7 2h5v1h-5z M6 3h6v1h-6z M5 4h6v1h-6z M4 5h6v1h-6z M3 6h6v1h-6z M2 7h5v1h-5z M1 8h19v1h-19z M0 9h21v3h-21z M1 12h19v1h-19z M2 13h5v1h-5z M3 14h6v1h-6z M4 15h6v1h-6z M5 16h6v1h-6z M6 17h6v1h-6z M7 18h5v1h-5z M8 19h4v1h-4z M9 20h3v1h-3z"/></svg>';
     back.addEventListener('click', close);
     overlay.appendChild(back);
 
     paper = document.createElement('div');
     paper.className = 'tear-paper';
+    paper.tabIndex = -1;   /* 选完撕/烧后把焦点交给它，键盘按 Enter 才走得到 onKey */
 
     draft = document.createElement('textarea');
     draft.className = 'tear-draft';
@@ -429,7 +750,7 @@
 
     overlay.appendChild(paper);
 
-    var doneBtn = document.createElement('button');
+    doneBtn = document.createElement('button');
     doneBtn.className = 'tear-done';   /* 样式在 tear.css 里，和全站按钮统一 */
     doneBtn.type = 'button';
     doneBtn.textContent = '写完了';
@@ -438,8 +759,33 @@
 
     hint = document.createElement('p');
     hint.className = 'tear-hint';
-    hint.textContent = '写完再撕。撕掉的话不会留下。';
+    hint.textContent = '写完再选：撕掉，或烧掉。都不留下。';
     overlay.appendChild(hint);
+
+    /* 写完后的三种选择，默认藏着，lockText 才显示 */
+    choice = document.createElement('div');
+    choice.className = 'tear-choice';
+    choice.hidden = true;
+    tearBtn = document.createElement('button');
+    tearBtn.className = 'tear-done';
+    tearBtn.type = 'button';
+    tearBtn.textContent = '撕掉';
+    tearBtn.addEventListener('click', chooseTear);
+    burnBtn = document.createElement('button');
+    burnBtn.className = 'tear-done tear-burn-btn';
+    burnBtn.type = 'button';
+    burnBtn.textContent = '烧掉';
+    burnBtn.addEventListener('click', chooseBurn);
+    /* 改文字：不想撕了，回去接着改，字还在 */
+    editBtn = document.createElement('button');
+    editBtn.className = 'tear-done tear-edit-btn';
+    editBtn.type = 'button';
+    editBtn.textContent = '改文字';
+    editBtn.addEventListener('click', backToEdit);
+    choice.appendChild(tearBtn);
+    choice.appendChild(burnBtn);
+    choice.appendChild(editBtn);
+    overlay.appendChild(choice);
 
     mount.appendChild(overlay);
 
@@ -447,6 +793,7 @@
     overlay.addEventListener('pointermove', onMove);
     overlay.addEventListener('pointerup', finish);
     overlay.addEventListener('pointercancel', finish);
+    overlay.addEventListener('keydown', onKey);
 
     buildPaper();
     draft.addEventListener('input', fitPaperSize);

@@ -113,11 +113,24 @@
     .sent-btn:hover .sent-heart { transform: scale(1.06); }
     .sent-btn:hover:active .sent-heart { transform: translate(2px, 2px) scale(1.06); }
   }
+
+  /* 12/17：长信分享提示。链接塞进 URL，太长聊天软件会截断；只提示，不拦写 */
+  #share-len-tip {
+    color: #CA3064;
+    font-size: 12px;
+    line-height: 1;
+  }
+  #share-len-tip[hidden] { display: none; }
 </style>
 </head>
 <body>
 
 <nav class="nav">
+  <button class="back-btn" type="button" aria-label="返回">
+    <svg viewBox="0 0 21 21" aria-hidden="true" focusable="false" shape-rendering="crispEdges" fill="currentColor">
+      <path d="M9 0h3v1h-3z M8 1h4v1h-4z M7 2h5v1h-5z M6 3h6v1h-6z M5 4h6v1h-6z M4 5h6v1h-6z M3 6h6v1h-6z M2 7h5v1h-5z M1 8h19v1h-19z M0 9h21v3h-21z M1 12h19v1h-19z M2 13h5v1h-5z M3 14h6v1h-6z M4 15h6v1h-6z M5 16h6v1h-6z M6 17h6v1h-6z M7 18h5v1h-5z M8 19h4v1h-4z M9 20h3v1h-3z"/>
+    </svg>
+  </button>
   <a class="nav-link" href="home.html">门厅</a>
   <a class="nav-link" href="mailbox.html">信箱</a>
 </nav>
@@ -125,7 +138,7 @@
 <main class="write-wrap">
   <div class="write-head">
     <h1>写一封信</h1>
-    <span class="field-hint"></span>
+    <span class="field-hint">草稿会自动保存在这台电脑</span>
   </div>
 
   <div class="write-grid">
@@ -140,7 +153,7 @@
       </div>
       <div class="paper-foot">
         <span id="char-count" class="char-count">还可以写 8000 字</span>
-        <span></span>
+        <span id="share-len-tip" class="share-len-tip" hidden>这封信偏长，分享链接可能发不全</span>
       </div>
     </section>
 
@@ -248,6 +261,7 @@
   var dateTip = document.getElementById("date-tip");
   var saveError = document.getElementById("save-error");
   var charCount = document.getElementById("char-count");
+  var shareLenTip = document.getElementById("share-len-tip");
   var pickRadio = document.querySelector('input[name="openWhen"][value="pick"]');
   var sentMask = document.getElementById("sent-mask");
   var sentBtn = document.getElementById("sent-btn");
@@ -258,6 +272,62 @@
   var px1 = document.getElementById("px-1");
   var px2 = document.getElementById("px-2");
   var px3 = document.getElementById("px-3");
+
+  /* ---------- 草稿自动保存：独立 key，不碰 xintiao_letters ----------
+     存正文 / 收件人 / 落款 / 开封选择 / 自己选的那天。
+     输入停顿 500ms 再写，关闭页面时把还没落盘的也补写一次。
+     投递成功后清掉；从信箱后退回来时按草稿恢复，而不是留一张白纸。 */
+  var DRAFT_KEY = "xintiao_draft";
+  var draftTimer = null;
+  var draftLocked = false;   /* 投递成功后锁住，pagehide 就不会把旧稿又写回去 */
+  var justSent = false;      /* 区分「刚寄出一封」和「还没写完就离开」 */
+
+  function saveDraft() {
+    if (draftLocked) { return; }
+    if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
+    var empty = !body.value && !recipient.value && !signer.value && !openDate.value;
+    try {
+      if (empty) { localStorage.removeItem(DRAFT_KEY); return; }
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        text: body.value,
+        to: recipient.value,
+        from: signer.value,
+        when: currentChoice(),
+        date: openDate.value
+      }));
+    } catch (e) { /* 隐私模式 / 存满了：草稿丢了也不影响写信 */ }
+  }
+
+  function queueDraft() {
+    if (draftTimer) { clearTimeout(draftTimer); }
+    draftTimer = setTimeout(saveDraft, 500);
+  }
+
+  function clearDraft() {
+    draftLocked = true;
+    justSent = true;
+    if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  }
+
+  function restoreDraft() {
+    var raw = null;
+    try { raw = localStorage.getItem(DRAFT_KEY); } catch (e) {}
+    if (!raw) { return; }
+    var d = null;
+    try { d = JSON.parse(raw); } catch (e) {}
+    if (!d || typeof d !== "object") { return; }
+
+    if (typeof d.text === "string") { body.value = d.text; }
+    if (typeof d.to === "string") { recipient.value = d.to; }
+    if (typeof d.from === "string") { signer.value = d.from; }
+    if (typeof d.date === "string") { openDate.value = d.date; }
+    var r = document.querySelector('input[name="openWhen"][value="' + d.when + '"]');
+    if (r) { r.checked = true; }
+  }
+
+  /* 进来先把草稿捞回来，后面 syncBar / refreshCount / refreshProgress 会按恢复后的内容算 */
+  restoreDraft();
 
   /* ---------- 12/13 v2.1：自绘滚动条 ----------
      原生滑块的长度 = 可视高度 ÷ 内容总高，CSS 改不了。
@@ -349,12 +419,25 @@
     return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
   }
 
-  /* 1 个月加 30 天，半年 180，1 年 365，自己选就直接用选的那天 */
+  /* 按「日历月」算开封日：1 个月 / 半年 / 1 年。
+     不用 30/180/365 天那种近似，也处理月末溢出
+     （1 月 31 日 + 1 个月不能变成 3 月 3 日，要停在 2 月 28/29 日）。 */
+  function addMonthsClamped(from, n) {
+    var d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+    var day = d.getDate();
+    d.setDate(1);                       /* 先把日子挪到 1 号，避开溢出 */
+    d.setMonth(d.getMonth() + n);
+    var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day, last));
+    return d;
+  }
+
   function openAtFrom(choice, picked) {
     if (choice === "pick") { return picked; }
-    var add = choice === "1m" ? 30 : (choice === "6m" ? 180 : 365);
     var d = new Date();
-    d.setDate(d.getDate() + add);
+    if (choice === "6m") { d = addMonthsClamped(d, 6); }
+    else if (choice === "1y") { d = addMonthsClamped(d, 12); }
+    else { d = addMonthsClamped(d, 1); }
     return fmt(d);
   }
 
@@ -369,11 +452,13 @@
   openDate.addEventListener("focus", function () {
     pickRadio.checked = true;
     refreshProgress();
+    queueDraft();
   });
   openDate.addEventListener("input", function () {
     pickRadio.checked = true;
     dateTip.hidden = true;
     refreshProgress();
+    queueDraft();
   });
 
   /* ---------- 12/13：像素日历 ---------- */
@@ -586,10 +671,16 @@
 
   /* ---------- A-5：字数上限与计数 ----------
      textarea 上已经写了 maxlength="8000"（浏览器自己拦）。
-     这里只负责信纸脚签上那行小字跟着走；剩 0 字时改成「写不下了」。 */
+     这里只负责信纸脚签上那行小字跟着走；剩 0 字时改成「写不下了」。
+     12/17：正文超过 3500 字时，右边补一句长信分享提示。
+     阈值来自实测——4000 字链接约 1421 字符还没超 1800，8000 字约 2078 会超；
+     3500 是留了余量的提醒点，只提示不拦写。 */
+  var SHARE_LEN_TIP_AT = 3500;
   function refreshCount() {
-    var left = 8000 - body.value.length;
+    var len = body.value.length;
+    var left = 8000 - len;
     charCount.textContent = left > 0 ? ("还可以写 " + left + " 字") : "写不下了";
+    shareLenTip.hidden = len < SHARE_LEN_TIP_AT;
   }
 
   /* ---------- A-6：白纸提醒只在那一瞬间 ----------
@@ -605,6 +696,7 @@
     }
     refreshCount();
     refreshProgress();
+    queueDraft();
   });
   refreshCount();
 
@@ -637,14 +729,15 @@
     }
   }
 
-  recipient.addEventListener("input", refreshProgress);
-  signer.addEventListener("input", refreshProgress);
+  recipient.addEventListener("input", function () { refreshProgress(); queueDraft(); });
+  signer.addEventListener("input", function () { refreshProgress(); queueDraft(); });
 
   var radios = document.querySelectorAll('input[name="openWhen"]');
   for (var ri = 0; ri < radios.length; ri++) {
     radios[ri].addEventListener("change", function () {
       if (currentChoice() !== "pick") { dateTip.hidden = true; }
       refreshProgress();
+      queueDraft();
     });
   }
   refreshProgress();
@@ -726,6 +819,9 @@
       return;
     }
 
+    /* 成功：信已入库，草稿就没用了，清掉，避免下次进来又捞回一封旧稿 */
+    clearDraft();
+
     /* 成功：第三格亮一下，然后整屏虚化，浮出那张像素按钮 */
     px3.classList.add("is-on");
     checkCount.textContent = "3 / 3";
@@ -759,8 +855,43 @@
     siteNav.removeAttribute("inert");
     writeMain.removeAttribute("inert");
     mainAction.disabled = false;
+    /* 从信箱后退回来：如果刚才寄成功了，清空表单开新的一封；
+       否则把离开前没到 500ms 的草稿按最后一次输入恢复 */
+    if (justSent) {
+      body.value = "";
+      recipient.value = "";
+      signer.value = "";
+      openDate.value = "";
+      document.querySelector('input[name="openWhen"][value="1m"]').checked = true;
+      justSent = false;
+      draftLocked = false;
+    } else {
+      saveDraft();
+      restoreDraft();
+    }
+    refreshCount();
+    refreshProgress();
+    syncBar();
   });
+
+  /* 关标签 / 切走时把还没到 500ms 的草稿补写一次 */
+  window.addEventListener("pagehide", saveDraft);
 })();
+
+/* 返回按钮：有站内来路就退回上一页；没有就回门厅 */
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest('.back-btn');
+  if (!btn) return;
+
+  var fromSite = false;
+  try {
+    var ref = document.referrer;
+    fromSite = !!ref && new URL(ref).origin === location.origin;
+  } catch (_) {}
+
+  if (fromSite && history.length > 1) history.back();
+  else location.assign('home.html');
+});
 </script>
 
 </body>
