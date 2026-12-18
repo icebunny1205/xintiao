@@ -1,8 +1,11 @@
 /* share.js —— 方案A：URL 携带压缩信件（只做逻辑，不带界面样式）
    对外只暴露 window.Share，不直接读写 localStorage，只调用 store.js 的四个函数。
    依赖：lib/lz-string.min.js（先于本文件加载）
-   接口约定 v4（12/15）：saveLetter 接收 from / to / text / openAt 四个必填字段，
-   另加可选的 createdAt —— 导入分享信时传原信写信日期，保留原落款日期 */
+   接口约定 v7（12/18）：saveLetter 接收 from / to / text / openAt 四个必填字段，
+   另加可选的 createdAt —— 导入分享信时传原信写信日期，保留原落款日期。
+   v7：分享载荷多一个 mode（"blind" 到日子才能拆 / "instant" 现在就能拆），
+   旧链接没有 mode 一律按 instant 处理；盲封信存进信箱时带 blind 标记，
+   由 read.html / mailbox.html 锁到开封日。 */
 
 (function (root) {
   'use strict';
@@ -23,20 +26,28 @@
     return d.getFullYear() === p[0] && d.getMonth() === p[1] - 1 && d.getDate() === p[2];
   }
 
-  function toPayload(letter) {
+  /* 字色只认 "#RRGGBB"，其他一律当没选 */
+  function validInk(s) {
+    return /^#[0-9a-fA-F]{6}$/.test(String(s || '')) ? String(s).toUpperCase() : '';
+  }
+
+  function toPayload(letter, mode) {
     return {
       from: String(letter.from || '').slice(0, 20),
       to: String(letter.to || '').slice(0, 20),
       text: String(letter.text || ''),
       openAt: String(letter.openAt || ''),
-      createdAt: String(letter.createdAt || '')
+      createdAt: String(letter.createdAt || ''),
+      skin: String(letter.skin || '').slice(0, 12),  /* v5：写信人选定的信纸款式 */
+      ink: validInk(letter.ink),                     /* v5：写信人选定的字色 */
+      mode: mode === 'blind' ? 'blind' : 'instant'   /* v7：盲封 / 直接拆 */
     };
   }
 
-  function encode(letter) {
+  function encode(letter, mode) {
     if (!hasLZ() || !letter) { return ''; }
     try {
-      return LZString.compressToEncodedURIComponent(JSON.stringify(toPayload(letter)));
+      return LZString.compressToEncodedURIComponent(JSON.stringify(toPayload(letter, mode)));
     } catch (e) {
       return '';
     }
@@ -58,7 +69,11 @@
         to: String(o.to || '').slice(0, 20),
         text: o.text,
         openAt: o.openAt,
-        createdAt: validYmd(o.createdAt || '') ? o.createdAt : ''
+        createdAt: validYmd(o.createdAt || '') ? o.createdAt : '',
+        skin: String(o.skin || '').slice(0, 12),
+        ink: validInk(o.ink),
+        /* v7：旧链接没有 mode，一律当「现在就能拆」，行为与改版前完全一致 */
+        mode: o.mode === 'blind' ? 'blind' : 'instant'
       };
     } catch (e) {
       return null;
@@ -66,9 +81,10 @@
   }
 
   /* 生成分享链接。baseHref 不传就用当前页面地址；
+     v7：mode 传 'blind' 生成盲封链接，其他值 / 不传都是「现在就能拆」；
      file:// 本地打开（origin 是 null）或 lz-string 没加载时返回空字符串，由页面提示 */
-  function buildShareUrl(letter, baseHref) {
-    var compressed = encode(letter);
+  function buildShareUrl(letter, baseHref, mode) {
+    var compressed = encode(letter, mode);
     if (!compressed) { return ''; }
     var href = baseHref || (typeof location !== 'undefined' ? location.href : '');
     if (!href || href.indexOf('file:') === 0) { return ''; }
@@ -122,12 +138,22 @@
       return { ok: false, reason: 'unavailable' };
     }
     if (findDuplicate(letter)) { return { ok: false, reason: 'duplicate' }; }
+    /* 12/18：只有从分享链接阅读后「保存到我的信箱」导入的信才算「收到」 */
+    var fromWho = String(letter.fromName || letter.sender || letter.from || '').slice(0, 20);
     var id = saveLetter({
       from: letter.from,
       to: letter.to,
       createdAt: letter.createdAt,
       text: letter.text,
-      openAt: letter.openAt
+      skin: letter.skin,
+      ink: letter.ink,
+      openAt: letter.openAt,
+      direction: 'received',
+      fromName: fromWho,
+      sender: String(letter.sender || letter.from || '').slice(0, 20),
+      shareId: String(letter.shareId || ''),
+      /* v7：盲封链接存进信箱时带标记，信箱页据此在开封日前也拒绝拆 */
+      blind: letter.mode === 'blind'
     });
     if (getLetter(id) === null) { return { ok: false, reason: 'storage' }; }
     return { ok: true, id: id };

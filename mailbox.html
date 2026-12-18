@@ -6,7 +6,7 @@
 <title>信箱 · 信条</title>
 <!-- A-13：先把像素字体拉下来，首屏标题不先从宋体跳一下 -->
 <link rel="preload" href="fonts/ark-12px-zh.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 <style>
   /* ---------- 方案A 分享：只属于本页的几条样式，不动 B 的 style.css ---------- */
   .env-share-row { display: none; margin-top: 16px; }
@@ -29,6 +29,19 @@
   .env-share-btn:focus-visible { outline: 4px solid #9E2148; outline-offset: 4px; }
   .env-share-btn:disabled { opacity: .55; cursor: default; }
 
+  /* v7 盲封：分享模式二选一（默认盲封），盲封下隐藏「复制正文」 */
+  .share-mode { margin: 0 0 12px; padding: 0; border: 0; }
+  .share-mode-legend { margin: 0 0 6px; font-size: 12px; line-height: 1.6; color: var(--ink); }
+  .share-mode-opt {
+    display: flex; align-items: flex-start; gap: 8px;
+    margin: 5px 0; font-size: 12px; line-height: 1.6; color: var(--ink); cursor: pointer;
+  }
+  .share-mode-opt input { margin: 3px 0 0; accent-color: var(--accent); }
+  #share-copy-text[hidden] { display: none; }
+  /* 盲封信点不动时闪一下提示（不弹确认框） */
+  .env-hint.is-flash { animation: blind-hint-flash .5s steps(2, end) 2; }
+  @keyframes blind-hint-flash { 50% { opacity: .3; } }
+
   .share-note { margin: 0 0 12px; font-size: 12px; line-height: 1.8; color: #AB5870; }
   #share-mask .panel { width: min(560px, 100%); }
   #share-url {
@@ -50,6 +63,72 @@
   #share-warn[hidden] { display: none; }
   #share-toast { margin: 0; font-size: 12px; line-height: 1.8; color: #AB5870; }
   #share-toast[hidden] { display: none; }
+
+  /* ---------- 12/17 拆开跳出的信纸：铺写信时选定的信纸底图 ----------
+     款式存在信的 skin 字段（接口 v5），JS 在 fillEnvelope 里选好写入 --paper-img。
+     纸锁定成底图同比例的竖版（864:1184）：信再短纸也不会被压扁，
+     图案整张 1:1 铺进去、不裁不变形；长信在纸内滚动，背景固定在纸上。 */
+  .page-mailbox .env-paper.has-paper-img {
+    width: min(100%, 440px);
+    margin: 0 auto;
+    aspect-ratio: 864 / 1184;
+    /* 安全区随纸宽缩放：上 15% / 左右 12% / 下 16% */
+    padding: 15% 12% 16%;
+    display: flex;
+    flex-direction: column;
+    background-color: #FEF0F4;
+    background-image: var(--paper-img);
+    background-repeat: no-repeat;
+    background-attachment: scroll;
+    background-position: center;
+    background-size: 100% 100%;
+    border: 2px solid rgba(73, 59, 96, .42);
+    box-shadow: 4px 4px 0 rgba(73, 59, 96, .18);
+  }
+  /* base 的 ::before 顶条是按旧内边距负 margin 画的，底图自带装饰，直接去掉 */
+  .page-mailbox .env-paper.has-paper-img::before { content: none; }
+  /* To / 正文 / 落款：全部使用 Ark Pixel 原生 12 的整数倍字号 */
+  .page-mailbox .env-paper.has-paper-img .env-letter-to {
+    margin: 0;
+    padding-bottom: 12px;
+    font-size: 24px;
+    line-height: 32px;
+    overflow-wrap: anywhere;
+    color: var(--letter-ink, #7A2F45);
+    border-bottom: 2px solid rgba(73, 59, 96, .24);
+  }
+  .page-mailbox .env-paper.has-paper-img .env-letter-body {
+    padding-top: 16px;
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--letter-ink, #7A2F45);
+  }
+  .page-mailbox .env-paper.has-paper-img .env-letter-sign {
+    margin-top: auto;
+    padding-top: 12px;
+    color: var(--letter-ink-soft, #BE90A4);
+    border-top: 2px solid rgba(73, 59, 96, .16);
+  }
+
+  /* ---------- 备份：导出 / 导入 ---------- */
+  .mb-head-right { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; flex: none; }
+  .mb-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mb-tool-btn {
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.6;
+    padding: 5px 10px;
+    color: #9E2148;
+    background: #FEF0F4;
+    border: 2px solid #E59FB3;
+    border-radius: 0;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .mb-tool-btn:hover { background: #F7C9D5; }
+  .mb-tool-btn:focus-visible { outline: 4px solid #9E2148; outline-offset: 2px; }
+  .mb-backup-note { margin: 4px 0 0; font-size: 12px; line-height: 1.6; color: #AB5870; text-align: right; }
+  .mb-backup-note[hidden] { display: none; }
 </style>
 </head>
 <body class="page-mailbox">
@@ -70,9 +149,17 @@
       <h1 class="mailbox-title">我的信箱</h1>
       <p class="mailbox-sub"></p>
     </div>
-    <span class="mb-count" id="mail-count">共 0 封</span>
+    <div class="mb-head-right">
+      <span class="mb-count" id="mail-count">共 0 封</span>
+      <div class="mb-tools">
+        <button class="mb-tool-btn" type="button" id="backup-export">导出备份</button>
+        <button class="mb-tool-btn" type="button" id="backup-import">导入备份</button>
+        <input type="file" id="backup-file" accept=".json,application/json" hidden>
+      </div>
+    </div>
   </div>
 
+  <p class="mb-backup-note" id="backup-note" role="status" hidden></p>
   <p class="mb-tip" id="mb-tip" hidden>点任意一张卡，就会浮出信封</p>
 
   <!-- 空状态：说清是什么，也给出下一步 -->
@@ -102,8 +189,18 @@
            rig 三层是从 env-envelope-closed.png 原像素拆出来的（静置叠回去和原图一致），
            开信时由 style.css 里的 .page-mailbox 规则接管；原来的 env-open 滑出卡已取消。 -->
       <div class="env-rig" aria-hidden="true">
+        <!-- 后盖（宽倒 V）：翻盖翻开时同步露出 -->
         <img class="env-art env-under" src="img/env-open-back.webp" alt="" width="960" height="668" draggable="false">
-        <img class="env-art env-body" src="img/env-closed-body.webp" alt="" width="960" height="668" draggable="false">
+        <!-- 信纸卡 + 前 3 行动态正文：翻盖翻走后才露出，浅 V 前袋会盖住卡片下半 -->
+        <img class="env-card-art" src="img/env-card-open.webp" alt="" width="411" height="226" draggable="false">
+        <div class="env-peek-open" aria-hidden="true">
+          <i class="env-card-heart"></i>
+          <div class="env-peek-body" id="env-peek-body"></div>
+        </div>
+        <!-- 两张机身按时序切换：① 深 V 闭合机身（0–700ms，和翻盖盖着时配套，避免开头崩坏）
+             ② 浅 V 前袋（700ms 后，翻盖翻走后露出参考图的打开态三层）-->
+        <img class="env-art env-body-closed" src="img/env-closed-body.webp" alt="" width="960" height="668" draggable="false">
+        <img class="env-art env-body-open" src="img/env-open-front.webp" alt="" width="960" height="668" draggable="false">
         <img class="env-art env-flap-img" src="img/env-closed-flap.webp" alt="" width="960" height="668" draggable="false">
         <img class="env-seal-heart" src="img/env-seal-heart.png" alt="" width="51" height="52" draggable="false">
       </div>
@@ -182,7 +279,18 @@
 <div id="share-mask" class="panel-mask" role="dialog" aria-modal="true" aria-labelledby="share-title" style="display: none; z-index: 400;">
   <div class="panel">
     <h2 id="share-title">分享这封信</h2>
-    <p class="share-note">对方点开链接就能看到这封信。链接不要发到公开群里。</p>
+    <p class="share-note" id="share-desc"></p>
+    <fieldset class="share-mode">
+      <legend class="share-mode-legend">对方什么时候能拆？</legend>
+      <label class="share-mode-opt">
+        <input type="radio" name="share-mode" id="share-mode-blind" value="blind" checked>
+        <span>到日子才能拆（盲封）</span>
+      </label>
+      <label class="share-mode-opt">
+        <input type="radio" name="share-mode" id="share-mode-instant" value="instant">
+        <span>现在就能拆</span>
+      </label>
+    </fieldset>
     <input type="text" id="share-url" readonly aria-label="分享链接">
     <p id="share-warn" class="share-note" hidden>链接较长，微信/短信可能发不全，建议改用「复制正文」。</p>
     <div class="panel-actions">
@@ -195,6 +303,7 @@
 </div>
 
 <script src="store.js"></script>
+<script src="sound.js"></script>
 <script src="arrival.js"></script>
 <script src="lib/lz-string.min.js"></script>
 <script src="share.js"></script>
@@ -472,8 +581,18 @@
     var info = dayInfo(letter);
     var toName = letter.to || "未来的自己";
 
+    /* 12/18 方向判定：只认明确的 direction 字段，不再用落款人 / 寄信人推断。
+       · 'received' 只有从 URL 分享链接读完、点「保存到我的信箱」导入的信才有；
+       · 自己写信页保存 / 投递的（不管寄给谁、有没有写落款）都是 'sent'；
+       · 旧信没有 direction 字段，一律按 'sent'（寄出）算，免得历史数据冒出一堆「收到」。 */
+    var isIncoming = letter.direction === "received";
+    var fromWho = String(letter.fromName || letter.sender || letter.from || "").trim();
+    var fromLabel = fromWho || "对方";
+
     var card = document.createElement("article");
     card.className = "letter";
+    /* 收到态：整张卡上紫（边框 / 阴影 / 面板） */
+    if (isIncoming) { card.classList.add("is-in"); }
     /* 到期且没看过 → 播一次入场动效（删信后重画不会再播，因为已标记看过） */
     if (window.Arrival && Arrival.isNew(letter.id)) {
       card.classList.add("is-arriving");
@@ -484,62 +603,143 @@
     card.setAttribute("data-days", info.isLocked ? ("还剩 " + info.daysLeft + " 天") : "可以拆了");
     card.setAttribute("aria-label",
       "信，收信人 " + toName + "，" +
-      (info.isLocked ? ("还要等 " + info.daysLeft + " 天") : "可以拆了"));
+      (info.isLocked ? ("还要等 " + info.daysLeft + " 天" + (letter.blind ? "，盲封" : "")) : "可以拆了"));
 
-    /* 封条 */
-    var seal = document.createElement("span");
-    seal.className = "seal";
-    seal.setAttribute("aria-hidden", "true");
+    /* 12/18：大小卡统一同一套 3D 翻转卡结构（大卡只是 2×2 大一号，样式完全一致）
+       正面 = 还没拆的信（方向标签 / 收信人 / 倒计时）
+       背面 = 拆开后露出信纸（没到日子的盖封存遮罩，不给看正文） */
+    var xfInner = document.createElement("div");
+    xfInner.className = "xf-inner";
 
-    var to = document.createElement("span");
-    to.className = "letter-to";
-    to.textContent = toName;
+    /* ---- 正面 ---- */
+    var xfFront = document.createElement("div");
+    xfFront.className = "xf-face xf-front" + (isIncoming ? " is-in" : "");
+
+    var xfOrb = document.createElement("div");
+    xfOrb.className = "xf-orb";
+    xfOrb.innerHTML = "<i></i><i></i><i></i>";
+    xfFront.appendChild(xfOrb);
+
+    var xfFc = document.createElement("div");
+    xfFc.className = "xf-frontcontent";
+
+    var xfBadge = document.createElement("span");
+    xfBadge.className = "xf-badge" + (isIncoming ? " is-in" : "");
+    xfBadge.textContent = isIncoming ? "收到" : "寄出";
 
     if (index === 0) {
-      /* 首封 = 2×2 大卡：01 编号 + 封条 / 收信人（不露正文）/ 状态 + 日期 */
-      var top = document.createElement("div");
-      top.className = "letter-top";
-      var idx = document.createElement("span");
-      idx.className = "letter-idx";
-      idx.textContent = "01 / 最先到期的一封";
-      top.appendChild(idx);
-      top.appendChild(seal);
-
-      var mid = document.createElement("div");
-      mid.className = "letter-mid";
-      mid.appendChild(to);
-
-      card.appendChild(top);
-      card.appendChild(mid);
+      /* 大卡：顶部一行 = 方向标签 + 「01 / 最先到期的一封」 */
+      var xfTop = document.createElement("div");
+      xfTop.className = "xf-topline";
+      xfTop.appendChild(xfBadge);
+      var xfIdx = document.createElement("span");
+      xfIdx.className = "xf-idx";
+      xfIdx.textContent = "01 / 最先到期的一封";
+      xfTop.appendChild(xfIdx);
+      xfFc.appendChild(xfTop);
     } else {
-      /* 其余 = 1×1 小卡：只放收信人 / 封条 */
-      var topS = document.createElement("div");
-      topS.className = "letter-top";
-      topS.appendChild(to);
-      topS.appendChild(seal);
-      card.appendChild(topS);
+      xfFc.appendChild(xfBadge);
     }
 
-    /* 底：状态徽标 + 投递日期（列表不再摊开正文、没有「看一眼」「回收」） */
-    var foot = document.createElement("div");
-    foot.className = "letter-foot";
+    var xfPanel = document.createElement("div");
+    xfPanel.className = "xf-panel";
 
-    var badge = document.createElement("span");
-    badge.className = "badge " + (info.isLocked ? "is-wait" : "is-ready");
-    badge.textContent = info.isLocked ? ("还要等 " + info.daysLeft + " 天") : "可以拆了";
+    var xfTitle = document.createElement("div");
+    xfTitle.className = "xf-title";
+    var xfTitleP = document.createElement("p");
+    var xfStrong = document.createElement("strong");
+    xfStrong.textContent = toName;
+    xfTitleP.appendChild(xfStrong);
+    xfTitle.appendChild(xfTitleP);
 
-    var date = document.createElement("span");
-    date.className = "letter-date";
-    if (index === 0) {
-      date.textContent = (letter.createdAt || "") + " 投递 · 点卡片拆开";
-    } else {
-      var md = /^\d{4}-\d{2}-\d{2}$/.test(letter.createdAt || "") ? letter.createdAt.slice(5) : (letter.createdAt || "");
-      date.textContent = md + " 投递";
+    /* 右上角封条：像素条纹，不再是原来那条带框线的斜纹 */
+    var xfStamp = document.createElement("span");
+    xfStamp.className = "xf-stamp";
+    var xfBar = document.createElement("span");
+    xfBar.className = "xf-bar";
+    xfBar.innerHTML = "<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>";
+    xfStamp.appendChild(xfBar);
+    xfTitle.appendChild(xfStamp);
+
+    xfPanel.appendChild(xfTitle);
+
+    var xfMeta = document.createElement("p");
+    xfMeta.className = "xf-meta";
+    xfMeta.textContent = isIncoming ? ("来自 " + fromLabel) : ("寄给 " + toName);
+    xfPanel.appendChild(xfMeta);
+
+    var xfFoot = document.createElement("p");
+    xfFoot.className = "xf-foot";
+    var xfSt = document.createElement("span");
+    xfSt.className = "xf-st" + (isIncoming ? " is-in" : "");
+    xfSt.textContent = info.isLocked
+      ? ("还要等 " + info.daysLeft + " 天" + (letter.blind ? " · 盲封" : "")) : "可以拆了";
+    xfFoot.appendChild(xfSt);
+    var xfDate = document.createElement("span");
+    var xfMd = /^\d{4}-\d{2}-\d{2}$/.test(letter.createdAt || "") ? letter.createdAt.slice(5) : (letter.createdAt || "");
+    xfDate.textContent = xfMd + " 投递";
+    xfFoot.appendChild(xfDate);
+    xfPanel.appendChild(xfFoot);
+
+    xfFc.appendChild(xfPanel);
+    xfFront.appendChild(xfFc);
+
+    /* ---- 背面 ---- */
+    var xfBack = document.createElement("div");
+    xfBack.className = "xf-face xf-back" + (isIncoming ? " is-in" : "");
+
+    var xfBc = document.createElement("div");
+    xfBc.className = "xf-backcontent";
+
+    var xfEnvWrap = document.createElement("div");
+    xfEnvWrap.className = "xf-envwrap";
+    if (!isIncoming) {
+      var xfSeal = document.createElement("span");
+      xfSeal.className = "xf-seal";
+      xfSeal.innerHTML = "<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>";
+      xfEnvWrap.appendChild(xfSeal);
+    }
+    /* 信封图：封着的（寄出）vs 抽出信纸的（收到） */
+    xfEnvWrap.insertAdjacentHTML("beforeend", !isIncoming
+      ? '<svg class="xf-envelope xf-env-sealed" viewBox="0 0 112 78" aria-hidden="true"><rect x="34" y="2" width="52" height="46" fill="#FFFDFB" stroke="currentColor" stroke-width="3"/><rect x="42" y="12" width="36" height="3" fill="#E2A8BC"/><rect x="42" y="21" width="36" height="3" fill="#E2A8BC"/><rect x="3" y="42" width="114" height="38" fill="#FBDCE7" stroke="currentColor" stroke-width="3"/><path d="M3 42 L60 70 L117 42" fill="none" stroke="currentColor" stroke-width="3"/><rect x="51" y="52" width="18" height="11" fill="currentColor"/></svg>'
+      : '<svg class="xf-envelope xf-env-sealed" viewBox="0 0 112 78" aria-hidden="true"><rect x="3" y="36" width="114" height="44" fill="#FBDCE7" stroke="currentColor" stroke-width="3"/><path d="M3 36 L60 64 L117 36" fill="none" stroke="currentColor" stroke-width="3"/><rect x="30" y="4" width="60" height="42" fill="#FFFDFB" stroke="currentColor" stroke-width="3"/><rect x="38" y="14" width="44" height="3" fill="#D5B6C9"/><rect x="38" y="23" width="44" height="3" fill="#D5B6C9"/><rect x="38" y="32" width="26" height="3" fill="#D5B6C9"/></svg>');
+    xfBc.appendChild(xfEnvWrap);
+
+    var xfFrom = document.createElement("p");
+    xfFrom.className = "xf-from";
+    xfFrom.textContent = isIncoming ? ("来自 " + fromLabel) : ("寄给 " + toName);
+    xfBc.appendChild(xfFrom);
+
+    var xfText = document.createElement("p");
+    xfText.className = "xf-text";
+    xfText.textContent = info.isLocked
+      ? (letter.blind ? "盲封：这封信要等到开封日才能看" : "这封信还没到能打开的日子")
+      : (letter.text || "");
+    xfBc.appendChild(xfText);
+
+    var xfSign = document.createElement("p");
+    xfSign.className = "xf-sign";
+    xfSign.textContent = isIncoming
+      ? (fromLabel + " · 写于 " + (letter.createdAt || ""))
+      : ("现在的你 · " + (letter.createdAt || "") + " 写下");
+    xfBc.appendChild(xfSign);
+
+    /* 没到日子：盖封存遮罩，正文不给看 */
+    if (info.isLocked) {
+      var xfSealed = document.createElement("div");
+      xfSealed.className = "xf-sealed";
+      xfSealed.innerHTML =
+        '<span class="xf-lock"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#9E2148" stroke-width="2"><rect x="3" y="7" width="10" height="6"/><path d="M5.5 7V4.5a2.5 2.5 0 0 1 5 0V7"/></svg></span>' +
+        '<span class="xf-locktxt">' + (letter.blind ? "盲封 · " : "封存中 · ")
+          + "还有 " + info.daysLeft + " 天自动投递</span>";
+      xfBc.appendChild(xfSealed);
     }
 
-    foot.appendChild(badge);
-    foot.appendChild(date);
-    card.appendChild(foot);
+    xfBack.appendChild(xfBc);
+
+    xfInner.appendChild(xfBack);
+    xfInner.appendChild(xfFront);
+    card.appendChild(xfInner);
 
     /* 点卡片 / 键盘回车、空格 → 浮出信封 */
     function openThis() { openEnvelope(letter, card, info); }
@@ -579,7 +779,85 @@
     }
   }
 
+  /* ---------- 备份：导出 / 导入 ----------
+     导出走 Blob 下载，导入用 FileReader 读文本，都只调 store.js 的两个新函数。 */
+  (function () {
+    var exportBtn = document.getElementById("backup-export");
+    var importBtn = document.getElementById("backup-import");
+    var fileInput = document.getElementById("backup-file");
+    var note = document.getElementById("backup-note");
+    var noteTimer = null;
+
+    function showNote(msg) {
+      note.textContent = msg;
+      note.hidden = false;
+      if (noteTimer) { clearTimeout(noteTimer); }
+      noteTimer = setTimeout(function () { note.hidden = true; noteTimer = null; }, 6000);
+    }
+
+    exportBtn.addEventListener("click", function () {
+      var blob = new Blob([exportLetters()], { type: "application/json;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var d = new Date();
+      var stamp = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "信条备份-" + stamp + ".json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      showNote("已导出备份文件。文件里是信件原文，请妥善保存。");
+    });
+
+    importBtn.addEventListener("click", function () { fileInput.click(); });
+
+    fileInput.addEventListener("change", function () {
+      var f = fileInput.files && fileInput.files[0];
+      if (!f) { return; }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var res = importLetters(String(reader.result || ""));
+        if (!res.ok) {
+          showNote(res.reason === "format"
+            ? "这个文件不是信条备份，没导入任何东西。"
+            : "浏览器存不下了，导入没成功，请先清理空间再试。");
+        } else {
+          renderList();
+          var msg = "导入完成：新增 " + res.added + " 封，跳过已有 " + res.skipped + " 封";
+          if (res.invalid) { msg += "，坏数据 " + res.invalid + " 条"; }
+          showNote(msg + "。");
+        }
+        fileInput.value = "";
+      };
+      reader.onerror = function () { showNote("文件没读出来，请重试。"); fileInput.value = ""; };
+      reader.readAsText(f, "utf-8");
+    });
+  })();
+
   /* ---------- 拆信层：封着 / 提前拆确认 / 信纸拆开 / 回收 ---------- */
+  /* ---------- 12/17 信纸底图：4 款像素纸（与写信页预览同一套） ----------
+     信里有合法 skin 就用那款（封口前写信人选的，接口 v5）；旧信没存款式
+     就按信件字段散选（FNV-1a 哈希），同一封信每次拆开都是同一张纸。 */
+  var PAPER_SKINS = [
+    { key: "抹茶绿", src: "img/信纸背景/web-信纸底-抹茶绿.png" },
+    { key: "薄荷青", src: "img/信纸背景/web-信纸底-薄荷青.png" },
+    { key: "雾霾蓝", src: "img/信纸背景/web-信纸底-雾霾蓝.png" },
+    { key: "雾蓝", src: "img/信纸背景/web-信纸底-雾蓝.png" }
+  ];
+  function pickPaperSkin(letter) {
+    for (var i = 0; i < PAPER_SKINS.length; i++) {
+      if (letter.skin && letter.skin === PAPER_SKINS[i].key) { return PAPER_SKINS[i].src; }
+    }
+    var seed = String(letter.createdAt || "") + "|" + String(letter.to || "") + "|" + String(letter.text || "").slice(0, 120);
+    var h = 2166136261;
+    for (var j = 0; j < seed.length; j++) {
+      h ^= seed.charCodeAt(j);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return PAPER_SKINS[h % PAPER_SKINS.length].src;
+  }
+
   function fillEnvelope(letter, info) {
     var toName = letter.to || "未来的自己";
 
@@ -587,12 +865,17 @@
     envWhen.textContent = letter.openAt + " 开封";
     envYear.textContent = letter.openAt.split("-")[0] || "";
     envMd.textContent = fmtMd(letter.openAt);
-    env.setAttribute("aria-label", "信封，收信人 " + toName + "，" + letter.openAt + " 开封");
+    /* v7 盲封：未到期连提前拆确认都不给，到期后和旧信完全一样 */
+    var blindLocked = !!(letter.blind && info.isLocked);
+    env.setAttribute("aria-label", "信封，收信人 " + toName + "，" + letter.openAt + " 开封"
+      + (blindLocked ? "，盲封，到期前不能拆" : ""));
 
-    envHint.textContent = info.isLocked
-      ? ("这封信还要等 " + info.daysLeft + " 天，封条还在")
-      : "这封信到期了，点信封拆开";
-    envOpenNow.textContent = info.isLocked ? "现在拆开" : "拆开";
+    envHint.textContent = blindLocked
+      ? ("这封是盲封，要等到 " + letter.openAt + "（还有 " + info.daysLeft + " 天）才能拆")
+      : (info.isLocked
+        ? ("这封信还要等 " + info.daysLeft + " 天，封条还在")
+        : "这封信到期了，点信封拆开");
+    envOpenNow.textContent = blindLocked ? "还没到日子" : (info.isLocked ? "现在拆开" : "拆开");
 
     /* 信纸三段：抬头 / 正文（原样保留换行）/ 落款（写信那天） */
     envLetterTo.textContent = "To " + toName + "：";
@@ -603,6 +886,8 @@
     envLetterBody.innerHTML = "";
     var lines = (letter.text || "").split("\n");
     var lastDelay = 1150;
+    var peekBody = document.getElementById("env-peek-body");
+    if (peekBody) { peekBody.innerHTML = ""; }
     for (var i = 0; i < lines.length; i++) {
       var line = document.createElement("span");
       line.className = "env-line";
@@ -610,12 +895,32 @@
       lastDelay = 1150 + Math.min(i, 16) * 110;
       line.style.animationDelay = lastDelay + "ms";
       envLetterBody.appendChild(line);
+      /* 打开态信纸卡里露出的前 3 行，跟着真实信件内容走（不是写死的横线） */
+      if (peekBody && i < 3) {
+        var peekLine = document.createElement("span");
+        peekLine.className = "env-peek-line";
+        peekLine.textContent = lines[i] === "" ? "\u00a0" : lines[i];
+        peekBody.appendChild(peekLine);
+      }
     }
 
     envLetterSign.textContent = "落款人：" + (letter.from || "我");
     /* 动画挂在外层 <p class="env-letter-sign"> 上，延迟也得写在它身上（内层 span 只管落款文字） */
     envLetterSign.parentNode.style.animationDelay = (lastDelay + 220) + "ms";
     envLetterDate.textContent = fmtCnDate(letter.createdAt);
+
+    /* 12/17 信纸底图：铺写信时选定的款式；每次 fillEnvelope 都重设，换信跟着换纸 */
+    if (envPaper) {
+      envPaper.style.setProperty("--paper-img", 'url("' + pickPaperSkin(letter) + '")');
+      envPaper.classList.add("has-paper-img");
+      /* v5 字色：信里带合法 ink 就用那色，落款色 = 同色混白 35% 降对比 */
+      var inkHex = /^#[0-9a-fA-F]{6}$/.test(String(letter.ink || "")) ? letter.ink.toUpperCase() : "#7A2F45";
+      function mixInkWhite(v) { return Math.round(v + (255 - v) * .35); }
+      var ir = parseInt(inkHex.slice(1, 3), 16), ig = parseInt(inkHex.slice(3, 5), 16), ib = parseInt(inkHex.slice(5, 7), 16);
+      envPaper.style.setProperty("--letter-ink", inkHex);
+      envPaper.style.setProperty("--letter-ink-soft",
+        "#" + ((1 << 24) + (mixInkWhite(ir) << 16) + (mixInkWhite(ig) << 8) + mixInkWhite(ib)).toString(16).slice(1).toUpperCase());
+    }
   }
 
   function resetEnvelopeState() {
@@ -627,6 +932,7 @@
     envMask.classList.remove("is-recycling");
     envMask.classList.remove("is-confirming");
     envMask.classList.remove("is-settled");   /* 取消回收后直接回到信纸终态，不重播弹出 */
+    envHint.classList.remove("is-flash");     /* 换信时清掉上一封的盲封提示闪烁 */
     envConfirm.hidden = true;
     recycleConfirm.hidden = true;
   }
@@ -678,6 +984,20 @@
     }, 1000);
   }
 
+  /* v7 盲封：未到期点信封 /「还没到日子」只闪提示，不进提前拆确认 */
+  function isBlindLocked() {
+    return !!(current && current.letter.blind && current.info.isLocked);
+  }
+
+  function showBlindTip() {
+    if (!current) { return; }
+    envHint.textContent = "这封是盲封，要等到 " + current.letter.openAt
+      + "（还有 " + current.info.daysLeft + " 天）才能拆";
+    envHint.classList.remove("is-flash");
+    void envHint.offsetWidth;                 /* 强制重排，连点也能重播闪烁 */
+    envHint.classList.add("is-flash");
+  }
+
   function showEarlyConfirm() {
     if (!current) { return; }
     envMask.classList.add("is-confirming");   /* 问的时候先把「先不拆 / 现在拆开 / 回收」收起来 */
@@ -688,6 +1008,7 @@
   /* 点信封本体：未到期 → 先二次确认；到期 → 直接翻开 */
   env.addEventListener("click", function () {
     if (!current || !env.classList.contains("is-locked")) { return; }
+    if (isBlindLocked()) { showBlindTip(); return; }
     if (current.info.isLocked) { showEarlyConfirm(); } else { doOpen(); }
   });
   env.addEventListener("keydown", function (e) {
@@ -701,6 +1022,7 @@
 
   envOpenNow.addEventListener("click", function () {
     if (!current) { return; }
+    if (isBlindLocked()) { showBlindTip(); return; }
     if (current.info.isLocked) { showEarlyConfirm(); } else { doOpen(); }
   });
 
@@ -782,13 +1104,19 @@
   var shareMask = document.getElementById("share-mask");
   var shareUrl = document.getElementById("share-url");
   var shareWarn = document.getElementById("share-warn");
+  var shareDesc = document.getElementById("share-desc");
+  var shareModeBlind = document.getElementById("share-mode-blind");
+  var shareModeInstant = document.getElementById("share-mode-instant");
   var shareClose = document.getElementById("share-close");
   var shareCopy = document.getElementById("share-copy");
   var shareCopyText = document.getElementById("share-copy-text");
   var shareToast = document.getElementById("share-toast");
   var shareBtn = document.getElementById("env-share-btn");
   var shareToastTimer = null;
+  var SHARE_DESC_BLIND = "对方现在只能看到信封和倒计时；到了开封日才能拆。正文在链接里，页面会替 TA 守着——这不是加密。";
+  var SHARE_DESC_INSTANT = "对方点开链接就能看到这封信。链接不要发到公开群里。";
   var SHARE_WARN_LONG = "链接较长，微信/短信可能发不全，已把「复制正文」设为主操作。";
+  var SHARE_WARN_LONG_BLIND = "链接较长，微信/短信可能发不全；盲封下不提供复制正文，可切到「现在就能拆」再复制。";
   var SHARE_WARN_LOCAL = "现在生成不了链接：请用线上网址（或 localhost）打开信箱，直接双击 html 文件不行。";
 
   function showShareToast(msg) {
@@ -809,35 +1137,56 @@
     shareCopy.textContent = isText ? "复制链接（可能发不全）" : "复制链接";
   }
 
-  function openShare() {
-    if (!current) { return; }
+  function currentShareMode() {
+    return shareModeInstant.checked ? "instant" : "blind";
+  }
+
+  /* v7：打开面板 / 切换模式都重算一遍链接、文案和按钮，返回该聚焦的按钮。
+     盲封模式下隐藏「复制正文」：按钮留着就等于给发信人一个破功的快捷方式。 */
+  function renderShare() {
+    if (!current) { return null; }
+    var mode = currentShareMode();
+    var blind = mode === "blind";
+
+    shareDesc.textContent = blind ? SHARE_DESC_BLIND : SHARE_DESC_INSTANT;
+    shareCopyText.hidden = blind;
+
     var url = (window.Share && typeof Share.buildShareUrl === "function")
-      ? Share.buildShareUrl(current.letter, location.href)
+      ? Share.buildShareUrl(current.letter, location.href, mode)
       : "";
     shareUrl.value = url;
     shareToast.hidden = true;
+
     if (!url) {
       shareWarn.textContent = SHARE_WARN_LOCAL;
       shareWarn.hidden = false;
       shareCopy.disabled = true;
       setPrimaryCopy(false);
     } else if (url.length > Share.LIMITS.maxUrl) {
-      shareWarn.textContent = SHARE_WARN_LONG + "（当前 " + url.length + " 字符）";
+      shareWarn.textContent = (blind ? SHARE_WARN_LONG_BLIND : SHARE_WARN_LONG) + "（当前 " + url.length + " 字符）";
       shareWarn.hidden = false;
       shareCopy.disabled = false;
-      setPrimaryCopy(true);
+      setPrimaryCopy(!blind);     /* 盲封下不把隐藏的「复制正文」设成主按钮 */
     } else {
       shareWarn.hidden = true;
       shareCopy.disabled = false;
       setPrimaryCopy(false);
     }
+    return !url ? shareClose
+      : (!blind && url.length > Share.LIMITS.maxUrl ? shareCopyText : shareCopy);
+  }
+
+  function openShare() {
+    if (!current) { return; }
+    shareModeBlind.checked = true;    /* 每次打开都从推荐的盲封模式开始 */
+    var focusTarget = renderShare();
     shareMask.style.display = "flex";
     syncPageInert();          /* 分享面板打开时，拆信层本身也设 inert，Tab 不出面板 */
-    /* 焦点给当前的主按钮：超长给「复制正文」，正常给「复制链接」，没链接给关闭 */
-    var focusTarget = !url ? shareClose
-      : (url.length > Share.LIMITS.maxUrl ? shareCopyText : shareCopy);
-    focusTarget.focus();
+    if (focusTarget) { focusTarget.focus(); }
   }
+
+  shareModeBlind.addEventListener("change", function () { renderShare(); });
+  shareModeInstant.addEventListener("change", function () { renderShare(); });
 
   function closeShare(restoreFocus) {
     if (!shareMask || shareMask.style.display === "none") { return; }
@@ -848,8 +1197,9 @@
     if (restoreFocus !== false && !envMask.hidden) { shareBtn.focus(); }
   }
 
-  shareBtn.addEventListener("click", function (e) {
-    e.stopPropagation();        /* 别让点击冒到信封/遮罩上 */
+  shareBtn.addEventListener("click", function () {
+    /* 不再 stopPropagation：那会连 sound.js 挂在 document 上的点击音委托一起挡掉。
+       按钮在 stage 里不在 env 里，遮罩的空白收起判断也只看 target 本身，冒泡过来不会误关。 */
     openShare();
   });
 

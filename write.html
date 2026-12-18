@@ -121,6 +121,293 @@
     line-height: 1;
   }
   #share-len-tip[hidden] { display: none; }
+
+  /* 写信纸与成品纸共用同一结构：To / 正文 / 落款。
+     只改信纸内部布局；右侧输入、草稿和投递逻辑保持原样。 */
+  .write-wrap .paper {
+    height: auto;
+    aspect-ratio: 864 / 1184;
+    border: 2px solid rgba(73, 59, 96, .42);
+    box-shadow: 4px 4px 0 rgba(73, 59, 96, .18);
+  }
+  .write-wrap .paper-head {
+    /* 顶部积雪 canvas 挂在 main 下（z2），这里抬到 z3：
+       放大的 To 行压在积雪之上，不再被白色雪堆盖住上半截 */
+    position: relative;
+    z-index: 3;
+    height: 56px;
+    padding: 8px 16px 12px;
+    border-bottom: 2px solid rgba(73, 59, 96, .24);
+  }
+  .write-wrap .paper-head .paper-to {
+    margin: 0;
+    overflow: hidden;
+    color: #7A2F45;
+    font-size: 24px;
+    line-height: 32px;
+    letter-spacing: 0;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .paper-to strong, .paper-sign strong { font-weight: normal; }
+  .write-wrap .paper-foot {
+    position: relative;
+    display: block;
+    /* 12/17：加高 8px——「日期上方的横线」整体上移，
+       文字用 padding 顶回原位，视觉上横线离日期远一点 */
+    height: 72px;
+    padding: 16px 64px 8px 16px;
+    border-top: 2px solid rgba(73, 59, 96, .16);
+  }
+  .paper-sign {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    color: #AB5870;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .paper-status {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 12px;
+  }
+  .write-wrap .pixel-bar { top: 56px; bottom: 72px; }
+
+  /* 12/17：去掉横格线，正文区就是干净的粉色纸面。
+     字号 12→18px（1.5 倍）、行距同步 20→30px；
+     滚动条/预览的排版计算都是动态读高度的，不受影响。 */
+  #letter-text {
+    padding: 20px 28px 20px 24px;
+    font-size: 18px;
+    line-height: 30px;
+    letter-spacing: 0;
+    background-color: #FEF0F4;
+    background-image: none;
+  }
+
+  /* 右下角像素贴纸：12/17 放大到 48px、80% 透明度，钉死右下角。
+     钉在脚签条内，不压正文、不压滚动条。点一下换图案 */
+  #paper-sticker {
+    position: absolute;
+    right: 10px;
+    bottom: 8px;
+    width: 48px;
+    height: 48px;
+    opacity: .8;
+    z-index: 6;
+    image-rendering: pixelated;
+    cursor: pointer;
+    border: 0;
+    padding: 0;
+    background: none;
+  }
+  #paper-sticker:hover { opacity: 1; }
+  #paper-sticker:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  /* 长信提示给大贴纸让出右端空间，避免文字压到贴纸上 */
+  #share-len-tip { padding-right: 64px; }
+
+  /* ---------- 12/17 投递预览：封口前选一张信纸 ----------
+     硬边像素风：无圆角、无模糊阴影，边框和阴影用项目已拍板的酒红系。 */
+  .preview-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(122, 47, 69, .55);
+    padding: 24px;
+  }
+  .preview-mask[hidden] { display: none; }
+  .preview-box {
+    width: min(430px, 100%);
+    max-height: 92vh;
+    overflow: auto;
+    padding: 20px;
+    background: #FDF3F6;
+    border: 4px solid #961937;
+    box-shadow: 8px 8px 0 rgba(158, 33, 72, .28);
+  }
+  .preview-title {
+    margin: 0 0 12px;
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-align: center;
+    color: #9E2148;
+  }
+  /* 成品信纸预览：与背景图同比例的竖版（864:1184 ≈ 320:438），
+     背景图 100% 铺满——四款图案完整看全，不裁不放大。
+     文字内边距躲开上下装饰带，压在中央干净区上。 */
+  .preview-paper {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 320px;
+    height: 438px;
+    margin: 0 auto;
+    /* 与读信页一致：上 15% / 左右 12% / 下 16%，随纸宽缩放 */
+    padding: 15% 12% 16%;
+    overflow: hidden;
+    background-color: #FEF0F4;
+    background-image: var(--pv-img, none);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 100% 100%;
+    border: 2px solid rgba(73, 59, 96, .42);
+    box-shadow: 4px 4px 0 rgba(73, 59, 96, .18);
+  }
+  .preview-paper > * { position: relative; z-index: 5; }
+  .pv-to {
+    margin: 0;
+    padding-bottom: 12px;
+    font-size: 24px;
+    line-height: 32px;
+    overflow-wrap: anywhere;
+    color: var(--pv-ink, #7A2F45);
+    border-bottom: 2px solid rgba(73, 59, 96, .24);
+  }
+  .pv-body {
+    flex: 1;
+    padding-top: 16px;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--pv-ink, #7A2F45);
+  }
+  .pv-body p { margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .pv-body p.pv-blank { height: 8px; }
+  .pv-sign {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    margin-top: 0;
+    padding-top: 12px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--pv-ink-soft, #BE90A4);
+    border-top: 2px solid rgba(73, 59, 96, .16);
+  }
+  /* 四款缩略图：同一张背景图直接当按钮底图，选中的加粗酒红描边 */
+  .pv-skins { display: flex; gap: 8px; margin-top: 14px; }
+  .pv-skin {
+    flex: 1;
+    height: 72px;
+    padding: 0;
+    border: 2px solid rgba(158, 33, 72, .22);
+    background-color: #FEF0F4;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 100% 100%;   /* 整张图案缩进缩略图，四款差异一眼看全 */
+    cursor: pointer;
+  }
+  .pv-skin[aria-pressed="true"] {
+    border: 3px solid #CA3064;
+    box-shadow: 2px 2px 0 rgba(158, 33, 72, .28);
+  }
+  .pv-skin:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .preview-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  /* ---------- 字色取色器（12/17 追加）：彩虹环按钮 + 色板/色相条/HEX/预设 ---------- */
+  .pv-ink-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .pv-ink-label { font-size: 12px; letter-spacing: 1px; color: #9E2148; }
+  .pv-ink-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 2px solid rgba(158, 33, 72, .22);
+    background: #FFF8FA;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pv-ink-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  /* 彩虹取色环：取色器的通用标识，这里允许圆形（用户指定样式） */
+  .pv-ink-ring {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: conic-gradient(#ff004c, #ff8a00, #f5ff00, #3dff6e, #00d0ff, #4d5dff, #c400ff, #ff00a8, #ff004c);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pv-ink-core {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    color: #333;
+    font-size: 12px;
+    line-height: 14px;
+    text-align: center;
+  }
+  .pv-ink-chip { width: 24px; height: 24px; border: 2px solid rgba(158, 33, 72, .35); background: var(--pv-ink-chip, #7A2F45); }
+  .pv-ink-hex { font-size: 12px; letter-spacing: 1px; color: #7A2F45; }
+  .pv-ink-panel { margin-top: 12px; padding: 12px; background: #FFF8FA; border: 2px solid rgba(158, 33, 72, .22); }
+  .pv-ink-panel[hidden] { display: none; }
+  .pv-sv { position: relative; height: 132px; cursor: crosshair; touch-action: none; }
+  .pv-sv-dot {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 10px;
+    height: 10px;
+    transform: translate(-50%, -50%);
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, .4);
+    pointer-events: none;
+  }
+  .pv-hue {
+    position: relative;
+    height: 14px;
+    margin-top: 12px;
+    cursor: pointer;
+    touch-action: none;
+    background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%);
+  }
+  .pv-hue-dot {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 8px;
+    height: 18px;
+    transform: translate(-50%, -50%);
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, .4);
+    pointer-events: none;
+  }
+  .pv-sv:focus-visible, .pv-hue:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .pv-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .pv-swatch { width: 26px; height: 26px; padding: 0; border: 2px solid rgba(158, 33, 72, .25); cursor: pointer; }
+  .pv-swatch[aria-pressed="true"] { border: 3px solid #CA3064; }
+  .pv-swatch:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .pv-hex-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .pv-hex-row label { font-size: 12px; color: #9E2148; }
+  .pv-hex-input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 8px;
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: #7A2F45;
+    background: #fff;
+    border: 2px solid rgba(158, 33, 72, .35);
+  }
+  .pv-hex-input:focus { outline: none; border-color: var(--accent); }
+
 </style>
 </head>
 <body>
@@ -144,7 +431,9 @@
   <div class="write-grid">
     <!-- 左：信纸 -->
     <section class="paper" id="paper" aria-label="信纸">
-      <div class="paper-head"><span>信纸 </span><span>想要写给谁呢</span></div>
+      <div class="paper-head">
+        <span class="paper-to">To <strong id="paper-to">未来的自己</strong>：</span>
+      </div>
       <textarea id="letter-text" maxlength="8000" placeholder="有些话，写下来就够了……" aria-label="信纸正文"></textarea>
       <!-- 12/13 v2.1：自绘滚动条。原生那条只剩滚动功能（已涂透明），
            看得见的是这一个固定 64px 的像素短块，长度不随信的长短变。 -->
@@ -152,8 +441,17 @@
         <span class="pixel-bar-thumb" id="pixel-bar-thumb"></span>
       </div>
       <div class="paper-foot">
-        <span id="char-count" class="char-count">还可以写 8000 字</span>
-        <span id="share-len-tip" class="share-len-tip" hidden>这封信偏长，分享链接可能发不全</span>
+        <div class="paper-sign">
+          <span>落款人：<strong id="paper-from">我</strong></span>
+          <span id="paper-date"></span>
+        </div>
+        <div class="paper-status">
+          <span id="char-count" class="char-count">还可以写 8000 字</span>
+          <span id="share-len-tip" class="share-len-tip" hidden>这封信偏长，分享链接可能发不全</span>
+        </div>
+        <button id="paper-sticker" class="paper-sticker" type="button" aria-label="换一枚信纸贴纸" title="点一下，换一枚贴纸">
+          <img src="img/贴纸-海浪.png" alt="" width="48" height="48">
+        </button>
       </div>
     </section>
 
@@ -228,11 +526,54 @@
   </button>
 </div>
 
+<!-- 12/17 投递预览：封口之前最后看一眼成品信纸，随机或自选一款 -->
+<div id="preview-mask" class="preview-mask" role="dialog" aria-modal="true" aria-label="投递预览：封口之前选一张信纸" hidden>
+  <div class="preview-box">
+    <p class="preview-title">封口之前，选一张信纸</p>
+    <div class="preview-paper" id="preview-paper">
+      <p class="pv-to" id="pv-to"></p>
+      <div class="pv-body" id="pv-body"></div>
+      <div class="pv-sign"><span id="pv-from"></span><span id="pv-date"></span></div>
+    </div>
+    <div class="pv-skins" id="pv-skins" role="group" aria-label="信纸款式，四款任选"></div>
+    <div class="pv-ink-row">
+      <span class="pv-ink-label">字色</span>
+      <button id="pv-ink-btn" class="pv-ink-btn" type="button" aria-expanded="false" aria-controls="pv-ink-panel" aria-label="改字的颜色">
+        <span class="pv-ink-ring" aria-hidden="true"><span class="pv-ink-core">+</span></span>
+      </button>
+      <span class="pv-ink-chip" id="pv-ink-chip" aria-hidden="true"></span>
+      <span class="pv-ink-hex" id="pv-ink-hex">#7A2F45</span>
+    </div>
+    <div id="pv-ink-panel" class="pv-ink-panel" hidden>
+      <div class="pv-sv" id="pv-sv" tabindex="0" role="slider" aria-label="饱和度与明度：左右键调饱和度，上下键调明度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62"><div class="pv-sv-dot" id="pv-sv-dot"></div></div>
+      <div class="pv-hue" id="pv-hue" tabindex="0" role="slider" aria-label="色相：左右键调整" aria-valuemin="0" aria-valuemax="360" aria-valuenow="342"><div class="pv-hue-dot" id="pv-hue-dot"></div></div>
+      <div class="pv-presets" id="pv-presets" role="group" aria-label="常用字色"></div>
+      <div class="pv-hex-row">
+        <label for="pv-hex-input">色号</label>
+        <input id="pv-hex-input" class="pv-hex-input" type="text" maxlength="7" spellcheck="false" aria-label="十六进制色号，如 #7A2F45">
+      </div>
+    </div>
+    <div class="preview-actions">
+      <button id="pv-random" class="btn-ghost" type="button">随机换一张</button>
+      <button id="pv-confirm" class="btn-primary" type="button">就这样，封上口</button>
+      <button id="pv-back" class="btn-ghost" type="button">回去改信</button>
+    </div>
+  </div>
+</div>
+
 <!-- 12/13：像素风日历。骨架写死在这里，里面 42 个格子由 JS 生成 -->
 <div class="pixel-cal" id="pixel-cal" hidden>
   <div class="pixel-cal-head">
     <button class="pixel-nav" type="button" data-nav="-1" aria-label="上个月">&lt;</button>
-    <span class="pixel-cal-title" id="pixel-cal-title"></span>
+    <!-- 12/18：年份改成数字输入框，直接敲进去，不用一个月份一个月份地翻。
+         min / max 由 JS 按「今天」算好写上，这里先给个默认值。 -->
+    <span class="pixel-cal-title">
+      <input class="pixel-cal-year-input" id="pixel-cal-year-input" type="number"
+             min="2026" max="2126" value="2026" aria-label="年份">
+      <span class="pixel-cal-title-txt">年</span>
+      <button class="pixel-cal-month-btn" id="pixel-cal-month-btn" type="button"
+              aria-haspopup="true" aria-expanded="false" aria-label="选月份">12 月</button>
+    </span>
     <button class="pixel-nav" type="button" data-nav="1" aria-label="下个月">&gt;</button>
   </div>
   <div class="pixel-cal-week">
@@ -240,6 +581,11 @@
     <span>四</span><span>五</span><span>六</span>
   </div>
   <div class="pixel-cal-grid" id="pixel-cal-grid"></div>
+  <!-- 12/18：选月层。年份在上面那个输入框里敲，这里只管月 -->
+  <div class="pixel-cal-pick" id="pixel-cal-pick" hidden>
+    <p class="pixel-cal-pick-t">选月</p>
+    <div class="pixel-cal-months" id="pixel-cal-months"></div>
+  </div>
   <div class="pixel-cal-foot">
     <button class="pixel-cal-btn" type="button" id="pixel-cal-clear">清除</button>
     <button class="pixel-cal-btn" type="button" id="pixel-cal-today">今天</button>
@@ -247,6 +593,9 @@
 </div>
 
 <script src="store.js"></script>
+<script src="sound.js"></script>
+<script src="snow.js"></script>
+<script src="paper-snow.js"></script>
 <script>
 (function () {
   var body = document.getElementById("letter-text");
@@ -262,6 +611,26 @@
   var saveError = document.getElementById("save-error");
   var charCount = document.getElementById("char-count");
   var shareLenTip = document.getElementById("share-len-tip");
+  var paperSticker = document.getElementById("paper-sticker");
+  var paperTo = document.getElementById("paper-to");
+  var paperFrom = document.getElementById("paper-from");
+  var paperDate = document.getElementById("paper-date");
+
+  /* ---------- 12/17：信纸贴纸，点一下在三张像素图之间循环 ----------
+     纯装饰，不进库、不影响正文；用 img 的 src 切换，图片都是本地 256px 小图。 */
+  var STICKERS = [
+    "img/贴纸-海浪.png",
+    "img/贴纸-星空.png",
+    "img/贴纸-雪山.png"
+  ];
+  var stickerIdx = 0;
+  if (paperSticker) {
+    paperSticker.addEventListener("click", function () {
+      stickerIdx = (stickerIdx + 1) % STICKERS.length;
+      var img = paperSticker.querySelector("img");
+      if (img) { img.src = STICKERS[stickerIdx]; }
+    });
+  }
   var pickRadio = document.querySelector('input[name="openWhen"][value="pick"]');
   var sentMask = document.getElementById("sent-mask");
   var sentBtn = document.getElementById("sent-btn");
@@ -285,11 +654,13 @@
   function saveDraft() {
     if (draftLocked) { return; }
     if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
-    var empty = !body.value && !recipient.value && !signer.value && !openDate.value;
+    /* 白纸自带「　　」两个全角空格，trim() 后是空的，不能当草稿写进去 */
+    var hasText = !!body.value.trim();
+    var empty = !hasText && !recipient.value && !signer.value && !openDate.value;
     try {
       if (empty) { localStorage.removeItem(DRAFT_KEY); return; }
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
-        text: body.value,
+        text: hasText ? body.value : "",
         to: recipient.value,
         from: signer.value,
         when: currentChoice(),
@@ -318,7 +689,8 @@
     try { d = JSON.parse(raw); } catch (e) {}
     if (!d || typeof d !== "object") { return; }
 
-    if (typeof d.text === "string") { body.value = d.text; }
+    /* 旧版可能存过只有两个全角空格的空稿，恢复时按白纸处理，让 ensureInitialIndent 重新补 */
+    if (typeof d.text === "string") { body.value = d.text.trim() ? d.text : ""; }
     if (typeof d.to === "string") { recipient.value = d.to; }
     if (typeof d.from === "string") { signer.value = d.from; }
     if (typeof d.date === "string") { openDate.value = d.date; }
@@ -363,6 +735,66 @@
     document.fonts.ready.then(syncBar);
   }
   syncBar();
+
+  /* ---------- 12/17：回车自动空两格 ----------
+     中文书信习惯：每换一行，行首补两个全角空格。
+     用 execCommand("insertText") 走浏览器原生插入，
+     这样 Ctrl+Z 能正常撤销，且 input 事件（草稿/字数/滚动条）自动触发。
+     中文输入法选词的回车（isComposing / 229）必须放行，不能拦。 */
+  var INDENT = "\u3000\u3000";
+  /* 初始空两格：白纸进来自动带上两个全角空格，光标落在行首空格之后。
+     trim() 会把全角空格当空白，所以校验/进度条仍把「只有空格」的纸当白纸，
+     不会出现两个空格就能寄出去的漏洞。 */
+  function ensureInitialIndent() {
+    if (body.value !== "") { return; }
+    body.value = INDENT;
+    try { body.setSelectionRange(INDENT.length, INDENT.length); } catch (err) { /* 忽略 */ }
+  }
+  function insertIndentBreak() {
+    var ok = false;
+    try { ok = document.execCommand("insertText", false, "\n" + INDENT); } catch (err) { ok = false; }
+    if (!ok) {
+      var s = body.selectionStart || 0;
+      var t = body.selectionEnd || 0;
+      body.value = body.value.slice(0, s) + "\n" + INDENT + body.value.slice(t);
+      var pos = s + 1 + INDENT.length;
+      try { body.setSelectionRange(pos, pos); } catch (err) { /* 忽略 */ }
+      body.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+  body.addEventListener("keydown", function (e) {
+    if (e.keyCode === 229 || e.isComposing) { return; }  /* 输入法组词中的回车 */
+    if (e.key !== "Enter" && e.keyCode !== 13) { return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) { return; }  /* 系统级组合键不拦 */
+    e.preventDefault();
+    insertIndentBreak();
+  });
+  /* 粘贴多行文字时也统一空两格：首行保持原样，其后每行行首补全角空格
+     （行首本来就有全角空格的不再重复补，避免复制自己刚写的信越粘越宽）。 */
+  body.addEventListener("paste", function (e) {
+    var cd = e.clipboardData;
+    var txt = cd ? cd.getData("text/plain") : "";
+    if (!txt || txt.indexOf("\n") === -1) { return; }
+    e.preventDefault();
+    var lines = txt.split("\n").map(function (l, i) {
+      if (i === 0 || l.indexOf("\u3000") === 0 || !l) { return l; }
+      return INDENT + l;
+    });
+    var out = lines.join("\n");
+    var ok = false;
+    try { ok = document.execCommand("insertText", false, out); } catch (err) { ok = false; }
+    if (!ok) {
+      /* execCommand 不可用时的兜底：手动插入，不让粘贴内容凭空丢失 */
+      var s = body.selectionStart || 0;
+      var t2 = body.selectionEnd || 0;
+      body.value = body.value.slice(0, s) + out + body.value.slice(t2);
+      var pos = s + out.length;
+      try { body.setSelectionRange(pos, pos); } catch (err) { /* 忽略 */ }
+      body.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
+  /* 草稿恢复完、缩进变量就位后，给白纸补上首行空两格 */
+  ensureInitialIndent();
 
   /* ---------- 点哪儿滚哪儿 ----------
      点空白 → 方块中心落到手指那儿（点哪滚哪）
@@ -448,8 +880,10 @@
   var todayMark = new Date();
   var todayStr = fmt(todayMark);
 
-  /* ---------- 日期框：点它自动选中「自己选一天」 ---------- */
-  openDate.addEventListener("focus", function () {
+  /* ---------- 日期框：点它才选中「自己选一天」 ----------
+     原来绑的是 focus：Tab 经过这个框也会把「1 个月」偷偷改成空日期，投递时被拦。
+     现在只认真实点击；键盘用户要改期限，直接在日历里选日子（会派发 input）。 */
+  openDate.addEventListener("click", function () {
     pickRadio.checked = true;
     refreshProgress();
     queueDraft();
@@ -464,7 +898,8 @@
   /* ---------- 12/13：像素日历 ---------- */
   var cal = document.getElementById("pixel-cal");
   var calGrid = document.getElementById("pixel-cal-grid");
-  var calTitle = document.getElementById("pixel-cal-title");
+  var calYearInput = document.getElementById("pixel-cal-year-input");
+  var calMonthBtn = document.getElementById("pixel-cal-month-btn");
   var calClear = document.getElementById("pixel-cal-clear");
   var calToday = document.getElementById("pixel-cal-today");
 
@@ -473,18 +908,31 @@
   var calPrev = cal.querySelector('[data-nav="-1"]');
   var calNext = cal.querySelector('[data-nav="1"]');
 
+  /* 12/18：年份改成直接敲数字，所以上限放宽到「今年 + 100 年」。
+     输入框的 min / max 也跟着这两个数走。 */
+  var minY = todayMark.getFullYear();
+  var maxY = minY + 100;
+  calYearInput.min = minY;
+  calYearInput.max = maxY;
+
   /* A-7：日历不能翻到没边的地方。
-     最早停在这个月，最晚到今天往后 10 年。 */
-  var maxDay = new Date(todayMark.getFullYear() + 10, todayMark.getMonth(), todayMark.getDate());
+     最早停在这个月，最晚到今年 + 100 年的 12 月 31 号。 */
+  var maxDay = new Date(maxY, 11, 31);
   var maxStr = fmt(maxDay);
-  var maxY = maxDay.getFullYear();
   var maxM = maxDay.getMonth();
 
   /* A-10：键盘操作时焦点停在哪一天，方向键就是从这一天开始挪的 */
   var focusDate = todayStr;
 
+  /* 12/18：用户正在年份框里打字时，别把人家敲的字冲掉。
+     焦点只是恰好停在这儿（比如 Tab 过来还没敲）就照常同步。 */
+  var yearTyping = false;
+
   function renderCal() {
-    calTitle.textContent = viewY + " 年 " + (viewM + 1) + " 月";
+    /* 12/18：标题分成两半 —— 年份是可编辑的数字输入，月份是个按钮 */
+    if (!yearTyping) { calYearInput.value = viewY; }
+    calMonthBtn.textContent = (viewM + 1) + " 月";
+    calMonthBtn.setAttribute("aria-label", "选月份，当前 " + (viewM + 1) + " 月");
     calPrev.disabled = (viewY === todayMark.getFullYear() && viewM === todayMark.getMonth());
     calNext.disabled = (viewY === maxY && viewM === maxM);
 
@@ -498,7 +946,7 @@
       var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
       var s = fmt(d);
       var other = d.getMonth() !== viewM;
-      var off = s < todayStr || s > maxStr;   /* 今天以前、十年以后都寄不出去 */
+      var off = s < todayStr || s > maxStr;   /* 今天以前、上限以后都寄不出去 */
       var cls = "pixel-day";
       if (other) { cls += " is-other"; }
       if (s === todayStr) { cls += " is-today"; }
@@ -511,6 +959,9 @@
               (off ? " disabled" : "") + ">" + d.getDate() + "</button>";
     }
     calGrid.innerHTML = html;
+
+    /* 12/18：选月层开着的时候，< > 箭头翻到的月份在层里也要同步高亮 */
+    if (pickMode) { renderPick(); }
   }
 
   /* 把键盘焦点放到 focusDate 那一格上；那格不在当前月份就先把日历翻过去 */
@@ -557,6 +1008,11 @@
     focusDate = fmt(base);
     if (focusDate < todayStr) { focusDate = todayStr; }
     if (focusDate > maxStr) { focusDate = maxStr; }
+    /* 12/18：每次打开都从「选日子」这一层开始，不接着上次的选月层 */
+    pickMode = false;
+    cal.classList.remove("is-picking");
+    calPick.hidden = true;
+    calMonthBtn.setAttribute("aria-expanded", "false");
     renderCal();
     cal.hidden = false;
     placeCal();
@@ -600,12 +1056,32 @@
 
   /* 日历里的点击：翻月 / 选日子 */
   cal.addEventListener("click", function (e) {
+    /* 12/18：选月层里的月份 */
+    var mb = e.target.closest("[data-m]");
+    if (mb) {
+      if (mb.disabled) { return; }
+      viewM = Number(mb.getAttribute("data-m"));
+      clampView();
+      focusFirstOfView();
+      setPickMode(false);
+      renderCal();
+      /* 选完年月，已经选好的那天跟着挪 */
+      syncPickedDate();
+      focusDateCell();
+      return;
+    }
+
     var nav = e.target.closest("[data-nav]");
     if (nav) {
       if (nav.disabled) { return; }
       viewM += Number(nav.getAttribute("data-nav"));
+      /* 12/18：跨年自动变年份（1 月往左是去年 12 月，12 月往右是明年 1 月） */
       if (viewM < 0) { viewM = 11; viewY -= 1; }
       if (viewM > 11) { viewM = 0; viewY += 1; }
+      /* 夹回能选的范围：今年以前不行，maxY 之后不行 */
+      if (viewY < minY) { viewY = minY; viewM = todayMark.getMonth(); }
+      if (viewY > maxY) { viewY = maxY; viewM = maxM; }
+      clampView();
 
       var inView = fmt(new Date(viewY, viewM, 1));
       if (inView < todayStr) { inView = todayStr; }
@@ -655,6 +1131,123 @@
     openDate.focus();
   });
 
+  /* ---------- 12/18：选月层 + 年份直接敲 ----------
+     年份不再是 101 个按钮（今年到一百年前后），改成正中间一个数字输入框：
+     敲进去就跳到那一年。月份还是 12 个按钮，
+     但规则改了 —— 只有「所选年份 === 当前年」时才禁用当前月之前的月份，
+     年份一旦比今年大，1–12 月全部可选。 */
+  var calPick = document.getElementById("pixel-cal-pick");
+  var calMonths = document.getElementById("pixel-cal-months");
+  var pickMode = false;   /* 现在是不是在「选月」那一层 */
+
+  /* 年份和月份的合法范围跟着 viewY 走 */
+  function clampView() {
+    if (viewY === todayMark.getFullYear() && viewM < todayMark.getMonth()) {
+      viewM = todayMark.getMonth();
+    }
+    if (viewY === maxY && viewM > maxM) {
+      viewM = maxM;
+    }
+  }
+
+  function renderPick() {
+    var mh = "";
+    for (var m = 0; m < 12; m++) {
+      /* 12/18：只有「所选年份 === 当前年」时，当前月之前的月份点不了。
+         年份比今年大（或者是更远的将来），1–12 月全部可选。 */
+      var off = (viewY === todayMark.getFullYear() && m < todayMark.getMonth());
+      var cls = "pixel-pick-btn";
+      if (m === viewM) { cls += " is-on"; }
+      mh += '<button type="button" class="' + cls + '" data-m="' + m + '"' +
+            (off ? " disabled" : "") + ">" + (m + 1) + "</button>";
+    }
+    calMonths.innerHTML = mh;
+  }
+
+  /* 焦点/选中态落在当月里最早能寄的那一天 */
+  function focusFirstOfView() {
+    var s = fmt(new Date(viewY, viewM, 1));
+    if (s < todayStr) { s = todayStr; }
+    if (s > maxStr) { s = maxStr; }
+    focusDate = s;
+  }
+
+  function setPickMode(on) {
+    pickMode = on;
+    cal.classList.toggle("is-picking", on);
+    calPick.hidden = !on;
+    calMonthBtn.setAttribute("aria-expanded", on ? "true" : "false");
+    if (on) { renderPick(); }
+    placeCal();
+  }
+
+  /* 点「12 月」：日格子 / 选月 两层来回切 */
+  calMonthBtn.addEventListener("click", function () {
+    setPickMode(!pickMode);
+  });
+
+  /* 12/18：年份输入框。敲进去就跳到那一年。
+     敲了一半（比如 "2"、"20"、"203"）还没到能用的年份，先不动日历；
+     敲出范围内的四位（今年 ~ 今年+100）就立刻切过去。
+     回车 / 失焦时把超出范围的值夹回最近的合法年。
+     live = true 是正在打字，live = false 是回车 / 失焦。 */
+  function applyYearInput(live) {
+    var v = parseInt(calYearInput.value, 10);
+    if (isNaN(v)) {
+      if (!live) { calYearInput.value = viewY; }
+      return;
+    }
+    if (v < minY || v > maxY) {
+      if (live) { return; }              /* 还在敲，先不管 */
+      v = (v < minY) ? minY : maxY;      /* 回车 / 失焦了，夹回最近的合法年 */
+      calYearInput.value = v;
+    }
+    viewY = v;
+    /* 换年份后，月份可能落在不能选的位置，夹回去 */
+    clampView();
+    focusFirstOfView();
+    if (!live) { calYearInput.value = viewY; }
+    renderCal();
+    syncPickedDate();
+  }
+  calYearInput.addEventListener("input", function () {
+    yearTyping = true;
+    applyYearInput(true);
+  });
+  calYearInput.addEventListener("change", function () {
+    yearTyping = false;
+    applyYearInput(false);
+  });
+  calYearInput.addEventListener("blur", function () {
+    yearTyping = false;
+    applyYearInput(false);
+  });
+  calYearInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      yearTyping = false;
+      applyYearInput(false);
+      calYearInput.blur();
+    }
+  });
+
+  /* 12/18：选完年月，已经选好的那天跟着挪过去。
+     「几号」不变，落到新的年月里；那天不存在（31 号挪到 2 月）就取当月最后一天；
+     还得保证不早于今天、不晚于上限。
+     还没选过就先不动 —— 等用户点具体某一天再说。 */
+  function syncPickedDate() {
+    if (!openDate.value) { return; }
+    var p = openDate.value.split("-").map(Number);
+    var last = new Date(viewY, viewM + 1, 0).getDate();
+    var day = Math.min(p[2], last);
+    var s = fmt(new Date(viewY, viewM, day));
+    if (s < todayStr) { s = todayStr; }
+    if (s > maxStr) { s = maxStr; }
+    if (s === openDate.value) { return; }
+    openDate.value = s;
+    openDate.dispatchEvent(new Event("input"));
+  }
+
   /* 点到日历外面：收起。window 变小也重新摆一次 */
   document.addEventListener("pointerdown", function (e) {
     if (cal.hidden) { return; }
@@ -666,7 +1259,15 @@
   });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") { return; }
-    if (!cal.hidden) { closeCal(); openDate.focus(); }
+    if (cal.hidden) { return; }
+    /* 12/18：先退到日格子那一层，再按一次才关日历 */
+    if (pickMode) {
+      setPickMode(false);
+      focusDateCell();
+      return;
+    }
+    closeCal();
+    openDate.focus();
   });
 
   /* ---------- A-5：字数上限与计数 ----------
@@ -677,7 +1278,8 @@
      3500 是留了余量的提醒点，只提示不拦写。 */
   var SHARE_LEN_TIP_AT = 3500;
   function refreshCount() {
-    var len = body.value.length;
+    /* 只带首行空两格的纸按 0 字算，不吓唬人 */
+    var len = body.value === INDENT ? 0 : body.value.length;
     var left = 8000 - len;
     charCount.textContent = left > 0 ? ("还可以写 " + left + " 字") : "写不下了";
     shareLenTip.hidden = len < SHARE_LEN_TIP_AT;
@@ -700,8 +1302,17 @@
   });
   refreshCount();
 
+  /* 信纸顶部称呼与底部署名：镜像右侧输入，输入 ID、草稿字段和校验都不变 */
+  function syncPaperMeta() {
+    paperTo.textContent = recipient.value.trim() || "未来的自己";
+    paperFrom.textContent = signer.value.trim() || "我";
+    var p = todayStr.split("-");
+    paperDate.textContent = p[0] + " 年 " + Number(p[1]) + " 月 " + Number(p[2]) + " 日";
+  }
+
   /* ---------- 投递清单进度（3 格：正文 / 开封日 / 封口投递） ---------- */
   function refreshProgress() {
+    syncPaperMeta();
     var hasText = body.value.trim().length > 0;
     var choice = currentChoice();
     var openAt = openAtFrom(choice, openDate.value);
@@ -781,6 +1392,344 @@
     showThinkTip();
   });
 
+  /* ---------- 12/17 投递预览：封口前选一张信纸 ----------
+     点「封上口，投进去」先弹预览：成品信纸 + 四款缩略图。
+     默认随机一款，可点缩略图自选、可「随机换一张」；「就这样，封上口」
+     才真的存信，款式写进信的 skin 字段（v5），收件人拆开就是同款。 */
+  var PAPER_SKINS = [
+    { key: "抹茶绿", src: "img/信纸背景/web-信纸底-抹茶绿.png" },
+    { key: "薄荷青", src: "img/信纸背景/web-信纸底-薄荷青.png" },
+    { key: "雾霾蓝", src: "img/信纸背景/web-信纸底-雾霾蓝.png" },
+    { key: "雾蓝", src: "img/信纸背景/web-信纸底-雾蓝.png" }
+  ];
+  var previewMask = document.getElementById("preview-mask");
+  var previewBox = previewMask.querySelector(".preview-box");
+  var previewPaper = document.getElementById("preview-paper");
+  var pvTo = document.getElementById("pv-to");
+  var pvBody = document.getElementById("pv-body");
+  var pvFrom = document.getElementById("pv-from");
+  var pvDate = document.getElementById("pv-date");
+  var pvSkins = document.getElementById("pv-skins");
+  var pvRandom = document.getElementById("pv-random");
+  var pvConfirm = document.getElementById("pv-confirm");
+  var pvBack = document.getElementById("pv-back");
+  var skinIdx = 0;
+  var pendingOpenAt = "";
+
+  /* 当天日期 "YYYY-MM-DD"。不用 store.js 的 todayStr —— 本脚本上方已有同名局部
+     字符串（日历用的），会把它遮住；这里独立算，避免撞名。 */
+  function pvToday() {
+    var d = new Date();
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+
+  function fillPreview() {
+    pvTo.textContent = "To " + (recipient.value.trim() || "未来的自己") + "：";
+    pvFrom.textContent = "落款人：" + (signer.value.trim() || "我");
+    pvDate.textContent = pvToday();   /* 落款日期 = 写信那天（createdAt），与接口约定一致 */
+    while (pvBody.firstChild) { pvBody.removeChild(pvBody.firstChild); }
+    var lines = body.value.split("\n");
+    for (var i = 0; i < lines.length; i++) {
+      var p = document.createElement("p");
+      if (lines[i] === "") { p.className = "pv-blank"; p.textContent = "\u00a0"; }
+      else { p.textContent = lines[i]; }
+      pvBody.appendChild(p);
+    }
+  }
+
+  function buildSkinButtons() {
+    for (var i = 0; i < PAPER_SKINS.length; i++) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pv-skin";
+      b.setAttribute("aria-pressed", "false");
+      b.setAttribute("aria-label", PAPER_SKINS[i].key + "信纸");
+      b.title = PAPER_SKINS[i].key;
+      b.style.backgroundImage = 'url("' + PAPER_SKINS[i].src + '")';
+      (function (idx, btn) {
+        btn.addEventListener("click", function () {
+          setSkin(idx);
+          pvConfirm.focus();
+        });
+      })(i, b);
+      pvSkins.appendChild(b);
+    }
+  }
+
+  function setSkin(idx) {
+    skinIdx = idx;
+    previewPaper.style.setProperty("--pv-img", 'url("' + PAPER_SKINS[idx].src + '")');
+    var btns = pvSkins.children;
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].setAttribute("aria-pressed", String(i === idx));
+    }
+  }
+
+  function showPreviewMask() {
+    fillPreview();
+    setSkin(Math.floor(Math.random() * PAPER_SKINS.length));   /* 默认随机一款 */
+    previewMask.hidden = false;
+    document.body.style.overflow = "hidden";   /* 预览期间别让底下的页面滚 */
+    siteNav.setAttribute("inert", "");
+    writeMain.setAttribute("inert", "");
+    pvConfirm.focus();
+  }
+
+  function hidePreviewMask() {
+    previewMask.hidden = true;
+    document.body.style.overflow = "";
+    siteNav.removeAttribute("inert");
+    writeMain.removeAttribute("inert");
+    mainAction.disabled = false;
+    mainAction.focus();
+  }
+
+  buildSkinButtons();
+
+  pvRandom.addEventListener("click", function () {
+    if (PAPER_SKINS.length < 2) { return; }
+    var next = skinIdx;
+    while (next === skinIdx) { next = Math.floor(Math.random() * PAPER_SKINS.length); }
+    setSkin(next);
+  });
+
+  pvBack.addEventListener("click", hidePreviewMask);
+
+  /* ---------- 字色取色器（12/17 追加） ----------
+     彩虹环按钮开关面板；色板（明度×饱和度）+ 色相条 + 预设色 + HEX 手输。
+     拖动即时上预览字色；封口时把 ink 一起存进信（对方拆开同色）。 */
+  var DEFAULT_INK = "#7A2F45";
+  var INK_PRESETS = ["#7A2F45", "#9E2148", "#C74B76", "#8B5E3C", "#3E5C76", "#3A6B4F", "#34568B", "#404040"];
+  var pvInkBtn = document.getElementById("pv-ink-btn");
+  var pvInkPanel = document.getElementById("pv-ink-panel");
+  var pvSv = document.getElementById("pv-sv");
+  var pvSvDot = document.getElementById("pv-sv-dot");
+  var pvHue = document.getElementById("pv-hue");
+  var pvHueDot = document.getElementById("pv-hue-dot");
+  var pvPresets = document.getElementById("pv-presets");
+  var pvHexInput = document.getElementById("pv-hex-input");
+  var pvInkChip = document.getElementById("pv-ink-chip");
+  var pvInkHex = document.getElementById("pv-ink-hex");
+  var inkColor = DEFAULT_INK;
+  var inkH = 342, inkS = 0.62, inkV = 0.48;   /* 默认酒红的 HSV 初值 */
+
+  function rgbToHex(r, g, b) {
+    return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase();
+  }
+  function hexToRgb(h) {
+    var s = String(h || "").replace("#", "");
+    return { r: parseInt(s.slice(0, 2), 16), g: parseInt(s.slice(2, 4), 16), b: parseInt(s.slice(4, 6), 16) };
+  }
+  function rgbToHsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, h = 0;
+    if (d) {
+      if (max === r) { h = ((g - b) / d) % 6; } else if (max === g) { h = (b - r) / d + 2; } else { h = (r - g) / d + 4; }
+      h = h * 60;
+      if (h < 0) { h += 360; }
+    }
+    return { h: h, s: max ? d / max : 0, v: max };
+  }
+  function hsvToRgb(h, s, v) {
+    var c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c, r, g, b;
+    if (h < 60) { r = c; g = x; b = 0; } else if (h < 120) { r = x; g = c; b = 0; }
+    else if (h < 180) { r = 0; g = c; b = x; } else if (h < 240) { r = 0; g = x; b = c; }
+    else if (h < 300) { r = x; g = 0; b = c; } else { r = c; g = 0; b = x; }
+    return { r: Math.round((r + m) * 255), g: Math.round((g + m) * 255), b: Math.round((b + m) * 255) };
+  }
+
+  /* 把当前字色应用到预览文字 + 按钮旁的色块；落款用同色混白 35% 的柔和版 */
+  function applyInk(hex) {
+    inkColor = hex;
+    previewPaper.style.setProperty("--pv-ink", hex);
+    var c = hexToRgb(hex);
+    function mixWhite(v) { return Math.round(v + (255 - v) * .35); }
+    previewPaper.style.setProperty("--pv-ink-soft", rgbToHex(mixWhite(c.r), mixWhite(c.g), mixWhite(c.b)));
+    pvInkChip.style.setProperty("--pv-ink-chip", hex);
+    pvInkHex.textContent = hex;
+    var sw = pvPresets.children;
+    for (var i = 0; i < sw.length; i++) {
+      sw[i].setAttribute("aria-pressed", String(sw[i].getAttribute("data-ink") === hex));
+    }
+  }
+
+  function paintPicker() {
+    pvSv.style.background = "linear-gradient(to top, #000, rgba(0,0,0,0)), linear-gradient(to right, #fff, hsl(" + Math.round(inkH) + ", 100%, 50%))";
+    pvSvDot.style.left = (inkS * 100) + "%";
+    pvSvDot.style.top = ((1 - inkV) * 100) + "%";
+    pvHueDot.style.left = (inkH / 360 * 100) + "%";
+    pvSv.setAttribute("aria-valuenow", String(Math.round(inkS * 100)));
+    pvHue.setAttribute("aria-valuenow", String(Math.round(inkH)));
+  }
+  function refreshFromHsv() {
+    var c = hsvToRgb(inkH, inkS, inkV);
+    applyInk(rgbToHex(c.r, c.g, c.b));
+    paintPicker();
+  }
+  function setFromHex(hex) {
+    var c = hexToRgb(hex);
+    var hsv = rgbToHsv(c.r, c.g, c.b);
+    inkH = hsv.h; inkS = hsv.s; inkV = hsv.v;
+    refreshFromHsv();
+  }
+
+  /* 拖动取色：pointerdown 后接管 move，松手或移出即停 */
+  function dragify(el, onMove) {
+    el.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      onMove(e);
+      function mv(ev) { onMove(ev); }
+      function up() {
+        el.removeEventListener("pointermove", mv);
+        el.removeEventListener("pointerup", up);
+        el.removeEventListener("pointercancel", up);
+      }
+      el.addEventListener("pointermove", mv);
+      el.addEventListener("pointerup", up);
+      el.addEventListener("pointercancel", up);
+    });
+  }
+  dragify(pvSv, function (e) {
+    var r = pvSv.getBoundingClientRect();
+    inkS = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    inkV = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height));
+    refreshFromHsv();
+  });
+  dragify(pvHue, function (e) {
+    var r = pvHue.getBoundingClientRect();
+    inkH = Math.min(360, Math.max(0, (e.clientX - r.left) / r.width * 360));
+    refreshFromHsv();
+  });
+
+  /* 键盘也能调色板：原来这两块只有指针事件，键盘用户只能挑预设色 */
+  function clamp01(v) { return Math.min(1, Math.max(0, v)); }
+  pvSv.addEventListener("keydown", function (e) {
+    var step = e.shiftKey ? .1 : .02;
+    var key = e.key;
+    if (key === "ArrowLeft")      { inkS = clamp01(inkS - step); }
+    else if (key === "ArrowRight"){ inkS = clamp01(inkS + step); }
+    else if (key === "ArrowUp")   { inkV = clamp01(inkV + step); }
+    else if (key === "ArrowDown") { inkV = clamp01(inkV - step); }
+    else if (key === "Home")      { inkS = 0; }
+    else if (key === "End")       { inkS = 1; }
+    else { return; }
+    e.preventDefault();
+    refreshFromHsv();
+  });
+  pvHue.addEventListener("keydown", function (e) {
+    var step = e.shiftKey ? 30 : 5;
+    var key = e.key;
+    if (key === "ArrowLeft")       { inkH = Math.max(0, inkH - step); }
+    else if (key === "ArrowRight") { inkH = Math.min(360, inkH + step); }
+    else if (key === "Home")       { inkH = 0; }
+    else if (key === "End")        { inkH = 360; }
+    else { return; }
+    e.preventDefault();
+    refreshFromHsv();
+  });
+
+  /* 预设色板：都是压得住浅色纸面的深色 */
+  (function buildPresets() {
+    for (var i = 0; i < INK_PRESETS.length; i++) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pv-swatch";
+      b.setAttribute("data-ink", INK_PRESETS[i]);
+      b.style.background = INK_PRESETS[i];
+      b.setAttribute("aria-label", "字色 " + INK_PRESETS[i]);
+      b.setAttribute("aria-pressed", "false");
+      (function (hex, btn) {
+        btn.addEventListener("click", function () { setFromHex(hex); });
+      })(INK_PRESETS[i], b);
+      pvPresets.appendChild(b);
+    }
+  })();
+
+  /* HEX 手输：合法才生效，非法退回当前色 */
+  pvHexInput.addEventListener("change", function () {
+    var v = pvHexInput.value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) { setFromHex(v.toUpperCase()); }
+    else { pvHexInput.value = inkColor; }
+  });
+  pvHexInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); pvHexInput.blur(); }
+  });
+
+  /* 面板开关 */
+  pvInkBtn.addEventListener("click", function () {
+    var open = pvInkPanel.hidden;
+    pvInkPanel.hidden = !open;
+    pvInkBtn.setAttribute("aria-expanded", String(open));
+    if (open) { pvHexInput.value = inkColor; pvHexInput.focus(); }
+  });
+
+  applyInk(DEFAULT_INK);
+  paintPicker();
+
+  /* Esc = 回去改信；Tab 圈在预览框里出不去 */
+  previewMask.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !pvInkPanel.hidden) {
+      e.preventDefault();
+      pvInkPanel.hidden = true;
+      pvInkBtn.setAttribute("aria-expanded", "false");
+      pvInkBtn.focus();
+      return;
+    }
+    if (e.key === "Escape") { e.preventDefault(); hidePreviewMask(); return; }
+    if (e.key !== "Tab") { return; }
+    /* 色号输入框和取色板也是预览里的一环，原来只圈 button，键盘根本摸不到输入框 */
+    var list = Array.prototype.filter.call(
+      previewBox.querySelectorAll('button, input:not([disabled]), [tabindex="0"]'),
+      function (el) { return !el.closest("[hidden]") && el.getClientRects().length > 0; }
+    );
+    var at = list.indexOf(document.activeElement);
+    e.preventDefault();
+    if (e.shiftKey) {
+      list[at <= 0 ? list.length - 1 : at - 1].focus();
+    } else {
+      list[(at + 1) % list.length].focus();
+    }
+  });
+
+  /* 确认封口：这里才真的存信，款式写进 skin 字段 */
+  pvConfirm.addEventListener("click", function () {
+    var newId = saveLetter({
+      from: signer.value.trim() || "我",
+      to: recipient.value.trim(),
+      text: body.value,
+      openAt: pendingOpenAt,
+      skin: PAPER_SKINS[skinIdx].key,
+      ink: inkColor,        /* v5：选好的字色一起寄出 */
+      direction: "sent"     /* 12/18：自己写信页存下的一律算「寄出」，跟有没有落款无关 */
+    });
+
+    /* A-1：存完马上查一遍。存不进就停在原地，不装成功 */
+    if (!getLetter(newId)) {
+      hidePreviewMask();
+      saveError.hidden = false;
+      return;
+    }
+
+    /* 成功：信已入库，草稿就没用了，清掉，避免下次进来又捞回一封旧稿 */
+    clearDraft();
+
+    /* 成功：第三格亮一下，然后整屏虚化，浮出那张像素按钮 */
+    px3.classList.add("is-on");
+    checkCount.textContent = "3 / 3";
+    progressNote.textContent = "封好了，点中间那张按钮去信箱";
+
+    hidePreviewMask();   /* 统一收尾：滚动 / inert / mainAction 一次清干净，别等跳转才复位 */
+    /* 寄出成功：字色回默认，下一封从头选 */
+    setFromHex(DEFAULT_INK);
+    pvInkPanel.hidden = true;
+    pvInkBtn.setAttribute("aria-expanded", "false");
+    sentMask.hidden = false;
+    document.body.style.overflow = "hidden";   /* 遮罩期间别让底下的页面滚 */
+    siteNav.setAttribute("inert", "");          /* 成功遮罩打开时，背后页面不可点也不进 Tab */
+    writeMain.setAttribute("inert", "");
+    sentBtn.focus();
+  });
+
   /* ---------- 封上口，投进去 ---------- */
   mainAction.addEventListener("click", function () {
     if (mainAction.disabled) { return; }
@@ -802,36 +1751,10 @@
     }
     dateTip.hidden = true;
 
-    /* 点下去先锁按钮：手快再点几下也只存一封 */
-    mainAction.disabled = true;
-
-    var newId = saveLetter({
-      from: signer.value.trim() || "我",
-      to: recipient.value.trim(),
-      text: body.value,
-      openAt: openAt
-    });
-
-    /* A-1：存完马上查一遍。存不进就停在原地，不装成功 */
-    if (!getLetter(newId)) {
-      saveError.hidden = false;
-      mainAction.disabled = false;
-      return;
-    }
-
-    /* 成功：信已入库，草稿就没用了，清掉，避免下次进来又捞回一封旧稿 */
-    clearDraft();
-
-    /* 成功：第三格亮一下，然后整屏虚化，浮出那张像素按钮 */
-    px3.classList.add("is-on");
-    checkCount.textContent = "3 / 3";
-    progressNote.textContent = "封好了，点中间那张按钮去信箱";
-
-    sentMask.hidden = false;
-    document.body.style.overflow = "hidden";   /* 遮罩期间别让底下的页面滚 */
-    siteNav.setAttribute("inert", "");          /* 成功遮罩打开时，背后页面不可点也不进 Tab */
-    writeMain.setAttribute("inert", "");
-    sentBtn.focus();
+    /* 12/17：先出预览选信纸，确认后才真的封口入库 */
+    pendingOpenAt = openAt;
+    mainAction.disabled = true;   /* 预览期间锁住，回去改信或存完再放 */
+    showPreviewMask();
   });
 
   /* 投递完成遮罩只留一个按钮可聚焦，Tab 不跑到背后的页面 */
@@ -852,6 +1775,7 @@
   window.addEventListener("pageshow", function () {
     document.body.style.overflow = "";
     sentMask.hidden = true;
+    previewMask.hidden = true;   /* 12/17：预览层也一起清掉，后退回来不留悬空遮罩 */
     siteNav.removeAttribute("inert");
     writeMain.removeAttribute("inert");
     mainAction.disabled = false;
@@ -865,6 +1789,7 @@
       document.querySelector('input[name="openWhen"][value="1m"]').checked = true;
       justSent = false;
       draftLocked = false;
+      ensureInitialIndent();   /* 新的一封也从空两格开始 */
     } else {
       saveDraft();
       restoreDraft();

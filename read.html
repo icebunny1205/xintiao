@@ -33,6 +33,9 @@
 
   /* 12/17：提前拆确认框里的提示词——把「由收信人自己决定」点明 */
   .env-confirm-tip { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: #AB5870; }
+  /* v7 盲封：未到期点信封时，把「要等到哪天」闪一下，不弹提前拆确认 */
+  .env-hint.is-flash { animation: blind-hint-flash .5s steps(2, end) 2; }
+  @keyframes blind-hint-flash { 50% { opacity: .3; } }
 
   /* 提前拆确认出现时：把信封下的提示收起来，只留信封 + 确认框 */
   .env-mask.is-confirming .env-hint { display: none; }
@@ -66,45 +69,83 @@
   body.page-read .env-paper {
     position: relative;
     inset: auto;
-    width: 100%;
+    /* 竖版锁比例：纸 = 底图同比例（864:1184），信再短图案也不会被拉扁 */
+    width: min(100%, 440px);
+    margin: 0 auto;
+    aspect-ratio: 864 / 1184;
     height: auto;
-    max-height: 72vh;         /* 正文放大到 24px 后，给信纸更多可读高度 */
+    max-height: 72vh;
     overflow: auto;
-    padding: 24px 24px 16px;
+    /* 安全区随纸宽缩放：上 15% / 左右 12% / 下 16%，四款装饰都不压字 */
+    padding: 15% 12% 16%;
+    /* 纵向 flex：落款压到安全区底边，与信箱拆信纸同一版式 */
+    display: flex;
+    flex-direction: column;
     background: #FEF0F4;
-    border: 4px solid #961937;
-    box-shadow: 8px 8px 0 rgba(158, 33, 72, .28);
+    border: 2px solid rgba(73, 59, 96, .42);
+    box-shadow: 4px 4px 0 rgba(73, 59, 96, .18);
+  }
+  /* 12/17：拆开后随机一款像素信纸底图。装饰只存在于背景层——背景永远
+     画在文字之下，天然不挡点击、不会盖字（无需单独的装饰 DOM 层）；
+     文字层统一 position:relative + z-index:5，保证永远压在装饰之上。
+     JS 在 doOpen() 里按信件字段稳定选一款写入 --paper-img。 */
+  body.page-read .env-paper.has-paper-img {
+    background-color: #FEF0F4;
+    background-image: var(--paper-img);
+    background-repeat: no-repeat;
+    /* 纸已锁定底图比例：整张 100% 铺进去，四角图案完整可见、不再裁切 */
+    background-position: center;
+    background-size: 100% 100%;
   }
   body.page-read .env-letter-to {
+    position: relative;       /* 文字层压在背景装饰之上 */
+    z-index: 5;
     display: block;
-    margin: 0 0 16px;
-    font-size: 24px;
-    line-height: 1.4;
-    color: #7A2F45;
+    margin: 0;
+    padding-bottom: 12px;
+    font-size: 24px;          /* 顶部称呼适当放大，仍是 Ark Pixel 原生档 */
+    line-height: 32px;
+    overflow-wrap: anywhere;
+    color: var(--letter-ink, #7A2F45);   /* v5：写信人选定的字色，默认酒红 */
+    border-bottom: 2px solid rgba(73, 59, 96, .24);
   }
   body.page-read .env-letter-sign {
+    position: relative;
+    z-index: 5;
     display: flex;
     justify-content: space-between;
+    align-items: baseline;    /* 落款和日期同一条基线 */
     gap: 16px;
-    margin: 24px 0 0;
-    padding-top: 16px;
+    margin: 12px 0 0;
+    margin-top: auto;         /* 纸已锁比例：落款推到纸底边，不跟正文留半截 */
+    padding-top: 12px;
     font-size: 12px;
-    color: #AB5870;
-    border-top: 4px solid #FBDCE7;
+    color: var(--letter-ink-soft, #BE90A4);  /* 同字色但混白降一档对比，完整可读 */
+    border-top: 2px solid rgba(250, 220, 231, .8);
   }
   body.page-read .env-letter-body {
+    position: relative;
+    z-index: 5;
     width: auto;
     height: auto;
     margin: 0;
+    padding-top: 16px;
     overflow: visible;
-    font-size: 24px;          /* 分享信的正文是全站正文档，12px 读长信太吃力 */
-    line-height: 1.6;
-    color: #7A2F45;
+    font-size: 12px;          /* Ark Pixel 12px 原生档，硬边不发虚 */
+    line-height: 20px;
+    color: var(--letter-ink, #7A2F45);
   }
   body.page-read .env-line {
+    margin: 0;
     white-space: pre-wrap;
     overflow: visible;
     text-overflow: clip;
+  }
+  /* 空行不再占一行字高：压成 12px 的固定段距 */
+  body.page-read .env-line.env-blank {
+    height: 12px;
+    font-size: 0;
+    line-height: 12px;
   }
   @media (prefers-reduced-motion: reduce) {
     body.page-read .env-mask.is-open .env-paper-wrap { animation: none; }
@@ -254,6 +295,7 @@
 </div>
 
 <script src="store.js"></script>
+<script src="sound.js"></script>
 <script src="lib/lz-string.min.js"></script>
 <script src="share.js"></script>
 <script>
@@ -499,6 +541,9 @@
 
   var daysLeft = daysLeftUntil(data.openAt);
   var isLocked = daysLeft > 0;
+  /* v7 盲封：没到期时连「提前拆」确认都不给，只提示开封日；到期后所有限制自动解除 */
+  var isBlind = data.mode === 'blind';
+  var blindLocked = isBlind && isLocked;
 
   /* ---------- 把链接里的信填进信封与信纸 ---------- */
   var toName = data.to || '未来的自己';
@@ -507,11 +552,14 @@
   envWhen.textContent = data.openAt + ' 开封';
   envYear.textContent = data.openAt.split('-')[0] || '';
   envMd.textContent = fmtMd(data.openAt);
-  env.setAttribute('aria-label', '信封，收信人 ' + toName + '，' + data.openAt + ' 开封');
+  env.setAttribute('aria-label', '信封，收信人 ' + toName + '，' + data.openAt + ' 开封'
+    + (blindLocked ? '，盲封，到期前不能拆' : ''));
 
-  envHint.textContent = isLocked
-    ? ('原定 ' + data.openAt + ' 开封，还要等 ' + daysLeft + ' 天；点信封可以提前拆')
-    : '这封信到期了，点信封拆开';
+  envHint.textContent = blindLocked
+    ? ('这封是盲封，要等到 ' + data.openAt + '（还有 ' + daysLeft + ' 天）才能拆')
+    : (isLocked
+      ? ('原定 ' + data.openAt + ' 开封，还要等 ' + daysLeft + ' 天；点信封可以提前拆')
+      : '这封信到期了，点信封拆开');
   envWarn.textContent = '原定 ' + data.openAt + ' 开封，还要等 ' + daysLeft
     + ' 天。提前拆开只看这一次；存进信箱，它还是封到原定那天。';
 
@@ -523,13 +571,17 @@
   var peekBody = document.getElementById('env-peek-body');
   for (var li = 0; li < lines.length; li++) {
     var line = document.createElement('span');
-    line.className = 'env-line';
-    line.textContent = lines[li] === '' ? '\u00a0' : lines[li];
+    if (lines[li] === '') {
+      line.className = 'env-line env-blank';   /* 空行 = 12px 段距，不吃一整行字高 */
+    } else {
+      line.className = 'env-line';
+      line.textContent = lines[li];
+    }
     lastDelay = 420 + Math.min(li, 16) * 90;
     line.style.animationDelay = lastDelay + 'ms';
     envLetterBody.appendChild(line);
-    /* 信封里露出的信纸卡只预览前 3 行，和信箱页一样 */
-    if (peekBody && li < 3) {
+    /* 信封里露出的信纸卡只预览前 3 行；v7：盲封未到期时一行都不露，否则正文提前泄露 */
+    if (peekBody && li < 3 && !blindLocked) {
       var peekLine = line.cloneNode(true);
       peekLine.style.animationDelay = (260 + li * 90) + 'ms';
       peekBody.appendChild(peekLine);
@@ -540,11 +592,48 @@
   envLetterSign.parentNode.style.animationDelay = (lastDelay + 220) + 'ms';
   envLetterDate.textContent = fmtCnDate(data.createdAt);
 
-  document.getElementById('read-note').textContent =
-    '通过链接分享 · 原定 ' + data.openAt + ' 开封，提前拆开不会改掉这个日期';
+  document.getElementById('read-note').textContent = isBlind
+    ? ('盲封 · 原定 ' + data.openAt + ' 开封；' + (blindLocked ? '到期前页面不会让你拆，' : '已到开封日，')
+      + '正文在链接里，但这不是加密')
+    : ('通过链接分享 · 原定 ' + data.openAt + ' 开封，提前拆开不会改掉这个日期');
 
   /* ---------- 拆信 ---------- */
   var opened = false;
+
+  /* 12/17 随机信纸底图：4 款像素纸。
+     v5：写信人封口前选定的款式存在信的 skin 字段里，带合法 skin 就用那款；
+     旧信 / 分享链接里没有 skin 时，按信件字段散选（FNV-1a 哈希而非 Math.random，
+     保证同一封信每次打开都是同一张纸，刷新也不换）。 */
+  var PAPER_SKINS = [
+    { key: '抹茶绿', src: 'img/信纸背景/web-信纸底-抹茶绿.png' },
+    { key: '薄荷青', src: 'img/信纸背景/web-信纸底-薄荷青.png' },
+    { key: '雾霾蓝', src: 'img/信纸背景/web-信纸底-雾霾蓝.png' },
+    { key: '雾蓝', src: 'img/信纸背景/web-信纸底-雾蓝.png' }
+  ];
+  function pickPaperSkin(letter) {
+    for (var i = 0; i < PAPER_SKINS.length; i++) {
+      if (letter.skin && letter.skin === PAPER_SKINS[i].key) { return PAPER_SKINS[i].src; }
+    }
+    var seed = String(letter.createdAt || '') + '|' + String(letter.to || '') + '|' + String(letter.text || '').slice(0, 120);
+    var h = 2166136261;                       /* FNV-1a：分布比 h*31 均匀 */
+    for (var j = 0; j < seed.length; j++) {
+      h ^= seed.charCodeAt(j);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return PAPER_SKINS[h % PAPER_SKINS.length].src;
+  }
+  if (envPaper) {
+    var skin = pickPaperSkin(data);
+    envPaper.style.setProperty('--paper-img', 'url("' + skin + '")');
+    envPaper.classList.add('has-paper-img');
+    /* v5 字色：信里带合法 ink 就用那色（落款色 = 同色混白 35% 降对比），没带走默认酒红 */
+    var inkHex = /^#[0-9a-fA-F]{6}$/.test(String(data.ink || '')) ? data.ink.toUpperCase() : '#7A2F45';
+    var ir = parseInt(inkHex.slice(1, 3), 16), ig = parseInt(inkHex.slice(3, 5), 16), ib = parseInt(inkHex.slice(5, 7), 16);
+    function mixWhite(v) { return Math.round(v + (255 - v) * .35); }
+    envPaper.style.setProperty('--letter-ink', inkHex);
+    envPaper.style.setProperty('--letter-ink-soft',
+      '#' + ((1 << 24) + (mixWhite(ir) << 16) + (mixWhite(ig) << 8) + mixWhite(ib)).toString(16).slice(1).toUpperCase());
+  }
 
   function doOpen() {
     if (opened) { return; }
@@ -581,8 +670,18 @@
     env.focus();
   }
 
+  /* v7 盲封未到期：只把「要等到哪天」闪一下，不弹提前拆确认；
+     到期后 blindLocked 为 false，走原来的直接拆开路径 */
+  function showBlindTip() {
+    envHint.textContent = '这封是盲封，要等到 ' + data.openAt + '（还有 ' + daysLeft + ' 天）才能拆';
+    envHint.classList.remove('is-flash');
+    void envHint.offsetWidth;   /* 强制重排，连点也能重播闪烁 */
+    envHint.classList.add('is-flash');
+  }
+
   function requestOpen() {
     if (opened) { return; }
+    if (blindLocked) { showBlindTip(); return; }
     if (isLocked) { showEarlyConfirm(); } else { doOpen(); }
   }
 
@@ -658,7 +757,9 @@
   btnSave.addEventListener('click', function () {
     var res = Share.saveToMailbox(data);
     if (res.ok) {
-      markSaved('已存入这台电脑的浏览器信箱，可以回信箱等它到期。');
+      markSaved(isBlind
+        ? '已存入这台电脑的浏览器信箱。这封是盲封，到期前在信箱里也拆不开。'
+        : '已存入这台电脑的浏览器信箱，可以回信箱等它到期。');
       return;
     }
     if (res.reason === 'duplicate') {

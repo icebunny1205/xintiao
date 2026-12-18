@@ -364,6 +364,9 @@
 
     if (!didSplit) { layer.classList.remove('is-on'); pts = []; return; }
 
+    /* 音效：真的撕开一块才响，一次划动一声，不会空划也响 */
+    if (window.Sound && Sound.tear) Sound.tear();
+
     pieces = next;
     cracks.push(pts.slice());
     layer.classList.remove('is-on');
@@ -456,15 +459,58 @@
     burnCtx.fillRect(8, 8, burnW - 16, 4); burnCtx.fillRect(8, burnH - 12, burnW - 16, 4);
     burnCtx.fillRect(8, 8, 4, burnH - 16); burnCtx.fillRect(burnW - 12, 8, 4, burnH - 16);
 
-    /* 写下的字：照 .tear-piece-text 的排版（蓝紫、16px、1.8 行高、可达 28px 字号） */
+    /* 写下的字：跟 .tear-piece-text 同一套排版 —— 居中、pre-wrap 折行、1.8 行高。
+       原来是 fillText 逐行左对齐又不折行，撕开/烧掉切换时字会跳位，长句还会被裁。 */
     if (!draftText) return;
-    burnCtx.fillStyle = BURN_C.ink;
-    burnCtx.font = '24px "Ark Pixel", "Courier New", monospace';
+    var cs = draft ? window.getComputedStyle(draft) : null;
+    var fontPx = (cs && parseFloat(cs.fontSize)) || 16;
+    var lh = (cs && parseFloat(cs.lineHeight)) || fontPx * 1.8;
+    var family = (cs && cs.fontFamily) || '"Ark Pixel", "Courier New", monospace';
+    var weight = (cs && cs.fontWeight) || '400';
+    /* .tear-piece 有 12px 像素边框，.tear-piece-text 定位在它的 padding box 里，
+       所以 canvas 上的落笔点要额外让出 12px，才和撕开后的字落在同一处。 */
+    var BORDER = 12;
+    var padL = BORDER + ((cs && parseFloat(cs.paddingLeft)) || 24);
+    var padR = BORDER + ((cs && parseFloat(cs.paddingRight)) || 24);
+    var padT = BORDER + ((cs && parseFloat(cs.paddingTop)) || 32);
+    var maxW = Math.max(1, burnW - padL - padR);
+
+    burnCtx.fillStyle = (cs && cs.color) || BURN_C.ink;
+    burnCtx.font = weight + ' ' + fontPx + 'px ' + family;
     burnCtx.textBaseline = 'top';
-    var lh = 40, padX = 44, padY = 20;
-    var lines = draftText.split('\n');
-    for (var i = 0; i < lines.length; i++) {
-      burnCtx.fillText(lines[i], padX, padY + i * lh);
+
+    /* 先显式换行，再按实际字宽折行；跟 CSS 的 pre-wrap + word-break: break-word 对齐 */
+    var rows = [];
+    function wrapLine(line) {
+      if (line === '') { rows.push(''); return; }
+      var tokens = line.match(/\s+|\S+/g) || [line];
+      var cur = '';
+      for (var t = 0; t < tokens.length; t++) {
+        var tok = tokens[t];
+        if (burnCtx.measureText(cur + tok).width <= maxW) { cur += tok; continue; }
+        if (cur) { rows.push(cur); cur = ''; }
+        if (burnCtx.measureText(tok).width <= maxW) { cur = tok; continue; }
+        /* 单词本身超宽：逐字切（含代理对，别把 emoji 劈成两半） */
+        var cps = Array.from(tok), part = '';
+        for (var i = 0; i < cps.length; i++) {
+          if (part && burnCtx.measureText(part + cps[i]).width > maxW) {
+            rows.push(part); part = '';
+          }
+          part += cps[i];
+        }
+        cur = part;
+      }
+      if (cur) { rows.push(cur); }
+    }
+    var srcLines = draftText.split('\n');
+    for (var n = 0; n < srcLines.length; n++) { wrapLine(srcLines[n]); }
+
+    var glyphDrop = Math.max(0, (lh - fontPx) / 2);
+    for (var r = 0; r < rows.length; r++) {
+      var y = padT + r * lh + glyphDrop - textScroll;
+      if (y > burnH || y + fontPx < 0) { continue; }
+      var w = burnCtx.measureText(rows[r]).width;
+      burnCtx.fillText(rows[r], burnW / 2 - w / 2, y);
     }
   }
 
@@ -551,6 +597,8 @@
     if (Math.random() < 0.9) burnEmitSparks();
     burnRender();
     if (burnT > BURN_DURATION + 0.9) {
+      /* 音效：火一灭就开始淡出，跟画面同步，不等覆盖层关掉 */
+      if (window.Sound && Sound.stopBurn) Sound.stopBurn();
       burnOn = false;
       burnTimer = 0;
       state = 'done';
@@ -567,6 +615,8 @@
   /* 从落点开始烧。fx/fy 是相对纸的比例坐标（0~1） */
   function startBurn(fx, fy) {
     if (burnOn || state !== 'aiming') return;
+    /* 音效：起火这一刻开始烧纸声，烧完/反悔时 stopBurn 会淡出 */
+    if (window.Sound && Sound.burn) Sound.burn();
     var rect = paper.getBoundingClientRect();
     burnW = Math.round(rect.width);
     burnH = Math.round(rect.height);
@@ -620,6 +670,8 @@
   /* 停掉正在烧的火，并撤掉 canvas。close 和「改文字」都要用 */
   function stopBurn() {
     if (burnTimer) { clearTimeout(burnTimer); burnTimer = 0; }
+    /* 音效：火停了声音也要跟着淡出（close / 改文字 都会走这里） */
+    if (window.Sound && Sound.stopBurn) Sound.stopBurn();
     burnOn = false;
     burnSparks = []; burnFireCells = []; burnT = 0;
     burnCv = null; burnCtx = null; burnDist = null;

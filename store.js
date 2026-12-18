@@ -33,14 +33,25 @@ function validYmd(s) {
 function cleanLetter(item) {
   if (!item || typeof item !== "object") { return null; }
   if (typeof item.id !== "string" || !item.id) { return null; }
-  if (typeof item.openAt !== "string" || !DATE_RE.test(item.openAt)) { return null; }
+  if (!validYmd(item.openAt)) { return null; }   /* 不只是十位格式，还得是日历上真存在的一天 */
+
   return {
     id: item.id,
     from: typeof item.from === "string" ? item.from : "",
     to: typeof item.to === "string" ? item.to : "",
     createdAt: typeof item.createdAt === "string" ? item.createdAt : "",
     text: typeof item.text === "string" ? item.text : "",
-    openAt: item.openAt
+    skin: typeof item.skin === "string" ? item.skin : "",
+    ink: typeof item.ink === "string" && /^#[0-9a-fA-F]{6}$/.test(item.ink) ? item.ink.toUpperCase() : "",
+    openAt: item.openAt,
+    /* 12/18 寄出 / 收到方向：只有分享链接导入的才是 received，旧信没这个字段一律按 sent */
+    direction: item.direction === "received" ? "received" : "sent",
+    /* 来源信息（收到态用）：fromName / sender / shareId */
+    fromName: typeof item.fromName === "string" ? item.fromName : "",
+    sender: typeof item.sender === "string" ? item.sender : "",
+    shareId: typeof item.shareId === "string" ? item.shareId : "",
+    /* v7 盲封：只有从「到日子才能拆」的分享链接保存下来的信才是 true，旧信一律 false */
+    blind: item.blind === true
   };
 }
 
@@ -78,15 +89,33 @@ function writeAll(arr) {
    id 由这个函数自己生成，页面不用传、也不要传。
    返回：新信的 id（字符串）。注意：浏览器存满了写不进去时，它也照样返回 id，
    所以要确认真的存上了，得再去 getLetters() 里找一遍。 */
+/* 身份证用 UUID，不再用「毫秒 + 3 位随机数」——同毫秒存两封有千分之一撞号概率，
+   一旦撞号，删除/导入就会串到另一封信上。非安全上下文没有 randomUUID 时退回时间戳 + 随机数。 */
+function newId() {
+  try {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+  } catch (e) { /* file:// 等环境可能没有，走兜底 */ }
+  return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+}
+
 function saveLetter(letter) {
   var list = readAll();
   var item = {
-    id: Date.now().toString() + Math.floor(Math.random() * 1000),
+    id: newId(),
     from: letter.from || "",
     to: letter.to || "",
     createdAt: validYmd(letter.createdAt) ? letter.createdAt : todayStr(),
     text: letter.text || "",
-    openAt: letter.openAt || todayStr()
+    skin: typeof letter.skin === "string" ? letter.skin : "",
+    ink: typeof letter.ink === "string" && /^#[0-9a-fA-F]{6}$/.test(letter.ink) ? letter.ink.toUpperCase() : "",
+    openAt: validYmd(letter.openAt) ? letter.openAt : todayStr(),
+    direction: letter.direction === "received" ? "received" : "sent",
+    fromName: typeof letter.fromName === "string" ? letter.fromName : "",
+    sender: typeof letter.sender === "string" ? letter.sender : "",
+    shareId: typeof letter.shareId === "string" ? letter.shareId : "",
+    blind: letter.blind === true
   };
   list.push(item);
   writeAll(list);
@@ -135,4 +164,45 @@ function deleteLetter(id) {
   if (!found) { return false; }
   writeAll(rest);
   return true;
+}
+
+/* ---------- 备份：导出 / 导入（页面只调这两个，不碰 localStorage） ----------
+   导出文件带 app/version 头，方便以后认出来是我们自己的备份；
+   导入时按 id 去重：同 id 的算已有，跳过；不同 id 的一律保留（包括收到态/分享来源字段）。 */
+function exportLetters() {
+  var letters = getLetters();
+  return JSON.stringify({
+    app: "xintiao",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    count: letters.length,
+    letters: letters
+  }, null, 2);
+}
+
+/* importLetters(jsonText) —— 从备份文本合并信件
+   返回 { ok, added, skipped, invalid, reason }
+   ok=false 只在格式不对或写盘失败时出现；格式不对时 reason='format'。 */
+function importLetters(jsonText) {
+  var parsed = null;
+  try { parsed = JSON.parse(jsonText); } catch (e) { return { ok: false, reason: "format" }; }
+  var items = Array.isArray(parsed) ? parsed
+    : (parsed && Array.isArray(parsed.letters) ? parsed.letters : null);
+  if (!items) { return { ok: false, reason: "format" }; }
+
+  var list = readAll();
+  var seen = {};
+  for (var i = 0; i < list.length; i++) { seen[list[i].id] = true; }
+
+  var added = 0, skipped = 0, invalid = 0;
+  for (var j = 0; j < items.length; j++) {
+    var item = cleanLetter(items[j]);
+    if (!item) { invalid++; continue; }
+    if (seen[item.id]) { skipped++; continue; }
+    seen[item.id] = true;
+    list.push(item);
+    added++;
+  }
+  if (!writeAll(list)) { return { ok: false, reason: "storage", added: added, skipped: skipped, invalid: invalid }; }
+  return { ok: true, added: added, skipped: skipped, invalid: invalid };
 }

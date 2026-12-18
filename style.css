@@ -985,9 +985,12 @@ main {
   height: 48px;
 }
 
+/* 12/18：点这个日期框不再套一圈外围粗框（用户嫌那个大框太重）。
+   焦点提示改成站内自己的语言：底线换深色一档。
+   键盘 Tab 过来靠底线颜色变化分辨，不靠外面那圈框。 */
 #open-date:focus {
-  outline: 4px solid #9E2148;
-  outline-offset: 4px;
+  outline: none;
+  border-bottom-color: #9E2148;
 }
 
 /* 2×2 的 48px 方块选项：初始无框；选中时深粉从该格左下角斜向铺满到右上角 */
@@ -1281,11 +1284,10 @@ main {
   transition: transform 120ms steps(2, end), box-shadow 120ms steps(2, end);
 }
 
-/* 第一封占 2×2 大格：收信人 + 正文首句 + 状态徽标 + 投递日期 */
+/* 第一封占 2×2 大格：只放大尺寸，样式和翻转效果与小卡同一套（12/18 统一） */
 #letter-list .letter:first-child {
   grid-column: span 2;
   grid-row: span 2;
-  padding: 24px;
 }
 
 #letter-list .letter:hover,
@@ -1526,7 +1528,6 @@ main {
 
   #letter-list .letter:first-child {
     grid-column: span 2;
-    padding: 16px;
   }
 
   #letter-list .letter:first-child .letter-to {
@@ -1627,12 +1628,81 @@ main {
   border-bottom: 2px solid #c27a8d;
 }
 
+/* 顶部：<  [2026] 年 12 月  >
+   12/18：中间那段拆成「年份输入框 + 月份按钮」。
+   年份输入框不画外框，只留底部一条 2px 线，跟站内其他输入一个脾气；
+   数字输入框浏览器自带的上下小箭头去掉，像素风不要那个东西。 */
 .pixel-cal-title {
   flex: 1;
-  text-align: center;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
   font-size: 24px;
   color: #9b5667;
   white-space: nowrap;
+}
+.pixel-cal-title-txt {
+  font-size: 24px;
+  color: #9b5667;
+}
+
+.pixel-cal-year-input {
+  width: 64px;
+  padding: 0 0 2px;
+  font-family: inherit;
+  font-size: 24px;
+  line-height: 1;
+  color: #9b5667;
+  text-align: center;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid #c27a8d;
+  border-radius: 0;
+  outline: none;
+  -moz-appearance: textfield;          /* Firefox：去掉上下小箭头 */
+  appearance: textfield;
+}
+.pixel-cal-year-input::-webkit-outer-spin-button,
+.pixel-cal-year-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.pixel-cal-year-input:hover { border-bottom-color: #EFA0B8; }
+.pixel-cal-year-input:focus {
+  border-bottom-color: #9E2148;
+  color: #7A2F45;
+}
+.pixel-cal-year-input:focus-visible {
+  outline: 2px solid #9E2148;
+  outline-offset: 2px;
+}
+
+/* 月份按钮：点它展开「选月」那一层 */
+.pixel-cal-month-btn {
+  padding: 0 0 2px;
+  font-family: inherit;
+  font-size: 24px;
+  line-height: 1;
+  color: #9b5667;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px dashed #c27a8d;
+  border-radius: 0;
+  cursor: pointer;
+}
+.pixel-cal-month-btn:hover {
+  color: #7A2F45;
+  border-bottom-color: #9E2148;
+}
+.pixel-cal-month-btn:focus-visible {
+  outline: 2px solid #9E2148;
+  outline-offset: 2px;
+}
+/* 正在选月时，月份按钮高亮一下，让人知道现在是那一层 */
+.pixel-cal.is-picking .pixel-cal-month-btn {
+  color: #7A2F45;
+  border-bottom-style: solid;
 }
 
 /* 翻月按钮：方角、2px 边，按下时往右下挪 1px，像按进纸里 */
@@ -1733,6 +1803,66 @@ main {
   background: #e59fb3;
   color: #fff;
   transform: translate(1px, 1px);
+}
+
+/* ---------- 12/18：选月层 ----------
+   年份已经在上面那个输入框里敲了，这一层只管月。 */
+.pixel-cal-pick {
+  margin-top: 8px;
+}
+.pixel-cal-pick[hidden] { display: none; }
+
+/* 正在选月的时候，下面的星期表和日期格子先收起来，
+   两层不叠在一起，个子才不会长到屏幕外面去。 */
+.pixel-cal.is-picking .pixel-cal-week,
+.pixel-cal.is-picking .pixel-cal-grid {
+  display: none;
+}
+
+.pixel-cal-pick-t {
+  margin: 8px 0 6px;
+  font-size: 12px;
+  color: #b06e83;
+}
+
+.pixel-cal-months {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.pixel-pick-btn {
+  padding: 6px 0;
+  font: inherit;
+  font-size: 12px;
+  color: #9b5667;
+  background: #fff0f5;
+  border: 2px solid #c27a8d;
+  border-radius: 0;
+  cursor: pointer;
+}
+.pixel-pick-btn:hover { background: #f8d7e0; }
+.pixel-pick-btn:active {
+  background: #e59fb3;
+  color: #fff;
+  transform: translate(1px, 1px);
+}
+/* 选中的那一个：实心粉方块 + 白字 */
+.pixel-pick-btn.is-on {
+  background: #e59fb3;
+  color: #fff;
+}
+/* 选不了的那一个（今年已过去的月份、十年后超出的月份） */
+.pixel-pick-btn:disabled {
+  color: #dcbcc6;
+  border-color: #e2c4cd;
+  background: transparent;
+  cursor: default;
+}
+.pixel-pick-btn:disabled:hover { background: transparent; }
+.pixel-pick-btn:focus-visible {
+  outline: 2px solid #9E2148;
+  outline-offset: 1px;
 }
 
 /* ============================================================
@@ -2343,6 +2473,11 @@ main {
     opacity: 1 !important;
     transform: none !important;
   }
+  /* 拆信 rig：禁用动画后直接给打开态终态（深 V 机身退场、浅 V 前袋 + 信纸卡显示） */
+  .page-mailbox .env-body-closed { display: none !important; }
+  .page-mailbox .env-body-open,
+  .page-mailbox .env-card-art,
+  .page-mailbox .env-peek-open { opacity: 1 !important; visibility: visible !important; }
 }
 
 /* ============================================================
@@ -2369,13 +2504,88 @@ main {
 .page-mailbox .env:not(.is-locked) .env-rig { display: block; }
 .page-mailbox .env:not(.is-locked) .env-art--closed { display: none; }
 
-/* 后层（翻盖翻起后露出的信封后盖）；等翻盖动起来再淡入 */
+/* 拆信 rig 层级（z 从低到高）：后盖 0 → 信纸卡 1 → 卡上文字 1 → 机身/前袋 2 → 翻盖 3 → 封蜡心 4
+   机身分两张、同一层按动画时序硬切，避免两套 V 口同时出现：
+     ① 深 V 机身 env-closed-body：0–700ms 显示，和翻盖盖着时配套成完整闭合信封（开头不崩）
+     ② 浅 V 前袋 env-open-front：700ms 后显示，翻盖翻走后露出参考图的打开态三层 */
 .page-mailbox .env-under { z-index: 0; opacity: 0; }
-.page-mailbox .env-body { z-index: 1; }
+.page-mailbox .env-body-closed,
+.page-mailbox .env-body-open { z-index: 2; }
+
+/* ① 深 V 闭合机身：拆开后先显示，翻盖翻过一半（700ms）时硬切隐藏 */
+.page-mailbox .env-body-closed { display: block; }
+.page-mailbox .env:not(.is-locked) .env-body-closed {
+  animation: env-body-closed-out 1ms steps(1, end) 700ms both;
+}
+@keyframes env-body-closed-out {
+  0%   { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+
+/* ② 浅 V 前袋：700ms 前隐藏，翻盖翻走后硬切显示 */
+.page-mailbox .env-body-open { display: block; opacity: 0; visibility: hidden; }
+.page-mailbox .env:not(.is-locked) .env-body-open {
+  animation: env-body-open-in 1ms steps(1, end) 700ms both;
+}
+@keyframes env-body-open-in {
+  0%   { opacity: 0; visibility: hidden; }
+  100% { opacity: 1; visibility: visible; }
+}
+
+/* 信纸卡贴图：位置按 960×668 画布百分比，与参考图完全一致 */
+.page-mailbox .env-card-art {
+  position: absolute;
+  z-index: 1;
+  left: 28.646%;
+  top: 22.904%;
+  width: 42.8125%;
+  height: 33.8323%;
+  display: block;
+  opacity: 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+/* 小爱心 + 前 3 行动态正文，叠在信纸卡上、同层，一起在翻盖翻开后露出 */
+.page-mailbox .env-peek-open {
+  position: absolute;
+  z-index: 1;
+  left: 29.59%;
+  top: 25.06%;
+  width: 40.97%;
+  height: 28.65%;
+  opacity: 0;
+  pointer-events: none;
+}
+.page-mailbox .env:not(.is-locked) .env-card-art,
+.page-mailbox .env:not(.is-locked) .env-peek-open {
+  animation: env-card-peek-in 200ms steps(3, end) 700ms both;
+}
+@keyframes env-card-peek-in {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+.page-mailbox .env-peek-body {
+  width: 63%;
+  height: 42px;                 /* 3 行 × 14px，多出来的不显示 */
+  margin: 0 0 0 16.5%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 14px;
+  color: #961937;
+}
+.page-mailbox .env-peek-line {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 1;                   /* 信封展示窗口短，横线随卡片整层出现即可 */
+}
 
 /* 三角翻盖：绕信封顶边翻转；背面隐藏，翻过 90° 后自然消失 */
 .page-mailbox .env-flap-img {
-  z-index: 2;
+  z-index: 3;
   transform-origin: 50% 14.22%;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
@@ -2389,7 +2599,7 @@ main {
   top: 42.515%;
   width: 5.3125%;
   height: auto;
-  z-index: 3;
+  z-index: 4;
   display: block;
   pointer-events: none;
   user-select: none;
@@ -2772,6 +2982,417 @@ main {
 }
 
 /* ============================================================
+   12/18 信箱卡片：3D 翻转卡（大小卡统一 · 几何统一版）
+   ------------------------------------------------------------
+   · 大卡（.letter:first-child，2×2）和小卡（1×1）共用同一套翻转卡；
+     大卡只是尺寸放大，边框 / 圆角 / 阴影 / 正反面结构 / 翻面效果一致
+   · --card-bg 顺序渐变保留：.letter 仍是渐变底，内层做 3D 翻面
+   · 字体走全站 Ark Pixel，字号只取 12 / 24（大卡收信人 36）
+   · 方向：direction='received' = 收到（紫），其余 = 寄出（酒红）
+   · HTML 已有独立 flip 容器 .xf-inner，正反面 .xf-front / .xf-back
+   ============================================================ */
+
+/* ---------- 外层：卡框 + 阴影 + perspective ---------- */
+#letter-list .letter {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 196px;
+  padding: 0;
+  border: 4px solid #9E2148;
+  border-radius: 12px;
+  background: var(--card-bg, #FCEBF0);
+  box-shadow: 4px 4px 0 #9E2148;
+  perspective: 1000px;
+  /* 关键：这里绝不能写 overflow:hidden —— 会把 preserve-3d 压平，
+     翻转时正反面被压成 2D，边框错位、四角露红。
+     圆角由 .xf-face 自己裁，overflow 留在 visible。 */
+  overflow: visible;
+}
+
+/* ---------- 翻转层 ---------- */
+#letter-list .letter .xf-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform .6s;
+  /* 圆角交给正反面，别在这层再套一个 */
+  border-radius: 0;
+}
+#letter-list .letter:hover .xf-inner {
+  transform: rotateY(180deg);
+}
+
+/* ---------- 正反面：宽高、padding、圆角完全一致 ---------- */
+.xf-face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 14px;
+  /* 外框 12px、描边 4px → 内容区圆角 8px，正好嵌进框里 */
+  border-radius: calc(12px - 4px);
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* 正面：还没拆的信 */
+.xf-front {
+  background: transparent;
+}
+
+/* 背面：拆开后露出信纸 */
+.xf-back {
+  background: #FEF0F4;
+  transform: rotateY(180deg);
+}
+
+/* ---------- 内容层：不吃自己的 margin / border / 圆角 ---------- */
+/* 位置交给父级 padding，这里只负责排版 */
+.xf-frontcontent,
+.xf-backcontent {
+  position: static;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.xf-frontcontent {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+.xf-backcontent {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: #7A2F45;
+}
+
+/* 柔光球：absolute 相对 .xf-front 铺满，overflow 由 .xf-face 裁 */
+.xf-orb {
+  position: absolute;
+  inset: 0;
+}
+.xf-orb i {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(30px);
+  opacity: .55;
+  animation: xf-floating 2600ms infinite linear;
+}
+.xf-orb i:nth-child(1) { width: 70px; height: 70px; background: #F7C4D6; left: 4%; top: 2%; }
+.xf-orb i:nth-child(2) { width: 120px; height: 120px; background: #E9A8C6; left: 30%; top: -28%; animation-delay: -800ms; }
+.xf-orb i:nth-child(3) { width: 34px; height: 34px; background: #C79AC4; right: 4%; top: 2%; animation-delay: -1800ms; }
+@keyframes xf-floating {
+  0%   { transform: translateY(0); }
+  50%  { transform: translateY(10px); }
+  100% { transform: translateY(0); }
+}
+
+/* 方向标签：寄出酒红 / 收到紫 */
+.xf-badge {
+  background: rgba(158, 33, 72, .14);
+  color: #7A2F45;
+  padding: 3px 11px;
+  border-radius: 11px;
+  width: fit-content;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  flex: 0 0 auto;
+}
+.xf-badge.is-in {
+  background: rgba(122, 74, 115, .20);
+  color: #6A3F65;
+}
+
+/* 内层白卡 / 文字面板：靠父级 padding，不自带边框圆角 */
+.xf-panel {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  align-self: stretch;   /* 宽度撑满父级，别塌成文字宽 */
+  width: auto;
+  padding: 11px 13px;
+  background: rgba(254, 240, 244, .72);
+  backdrop-filter: blur(6px);
+  flex: 0 0 auto;          /* 高度按内容，不拉高 */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-height: 0;
+}
+.xf-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.xf-title p { margin: 0; flex: 1 1 auto; min-width: 0; }
+.xf-title .xf-stamp { flex: 0 0 auto; margin-left: auto; }
+.xf-title strong {
+  font-size: 24px;
+  font-weight: 700;
+  color: #7A2F45;
+  display: block;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xf-meta {
+  font-size: 12px;
+  color: #AB5870;
+  margin: 4px 0 0;
+  line-height: 1.5;
+  flex: 0 0 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xf-foot {
+  color: #AB5870;
+  margin: 8px 0 0;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.xf-st {
+  background: rgba(158, 33, 72, .10);
+  color: #9E2148;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-weight: 700;
+  font-size: 12px;
+}
+.xf-st.is-in { background: rgba(122, 74, 115, .16); color: #6A3F65; }
+
+/* 右上角封条：像素条纹，不带框线 */
+.xf-stamp {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.xf-bar {
+  display: flex;
+  height: 10px;
+  width: 46px;
+  overflow: hidden;
+  border-radius: 2px;
+}
+.xf-bar i { flex: 1; background: #9E2148; }
+.xf-bar i:nth-child(even) { background: #FBDCE7; }
+.xf-front.is-in .xf-bar i { background: #7A4A73; }
+.xf-front.is-in .xf-bar i:nth-child(even) { background: #EFE2EE; }
+
+/* ---------- 背面内容 ---------- */
+.xf-envwrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.xf-seal {
+  width: 60px;
+  height: 8px;
+  display: flex;
+  overflow: hidden;
+  border-radius: 2px;
+}
+.xf-seal i { flex: 1; background: #9E2148; }
+.xf-seal i:nth-child(even) { background: #FBDCE7; }
+.xf-envelope { width: 78px; height: 54px; color: #9E2148; }
+.xf-from {
+  font-size: 12px;
+  color: #AB5870;
+  margin: 0;
+  text-align: center;
+  flex: 0 0 auto;
+  line-height: 1.4;
+}
+.xf-text {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #7A2F45;
+  margin: 0;
+  text-align: center;
+  max-width: 300px;
+  flex: 0 1 auto;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.xf-sign {
+  font-size: 12px;
+  color: #AB5870;
+  margin: 0;
+  text-align: right;
+  width: 100%;
+  max-width: 300px;
+  flex: 0 0 auto;
+}
+
+/* 锁定模糊层：不能溢出圆角
+   父级 .xf-backcontent 现在是 static，所以这层相对 .xf-back 定位 */
+.xf-back { position: absolute; }
+.xf-sealed {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  background: rgba(254, 240, 244, .74);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  backdrop-filter: blur(2px);
+  z-index: 3;
+}
+.xf-lock {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(158, 33, 72, .14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.xf-locktxt { font-size: 12px; color: #7A2F45; font-weight: 700; }
+
+/* ---------- 收到态：紫色 ---------- */
+#letter-list .letter.is-in {
+  border-color: #7A4A73;
+  box-shadow: 4px 4px 0 #7A4A73;
+}
+#letter-list .letter.is-in:hover,
+#letter-list .letter.is-in:focus-visible {
+  box-shadow: 8px 8px 0 #7A4A73;
+}
+#letter-list .letter.is-in .xf-panel {
+  background: rgba(246, 240, 249, .78);
+}
+#letter-list .letter.is-in .xf-title strong { color: #582C79; }
+.xf-back.is-in { background: #F7F0F9; }
+.xf-back.is-in .xf-envelope { color: #7A4A73; }
+.xf-back.is-in .xf-seal i { background: #7A4A73; }
+.xf-back.is-in .xf-seal i:nth-child(even) { background: #EFE2EE; }
+.xf-back.is-in .xf-from,
+.xf-back.is-in .xf-sign { color: #6A3F65; }
+.xf-back.is-in .xf-text { color: #582C79; }
+.xf-back.is-in .xf-sealed { background: rgba(246, 240, 249, .78); }
+.xf-back.is-in .xf-lock { background: rgba(122, 74, 115, .16); }
+.xf-back.is-in .xf-locktxt { color: #6A3F65; }
+.xf-back.is-in .xf-env-sealed rect:nth-of-type(1) { fill: #EFE2EE; }
+
+/* ---------- 大卡（首封 2×2）：同一套翻转卡，只按尺寸放大 ---------- */
+#letter-list .letter:first-child .xf-face {
+  padding: 24px;
+}
+#letter-list .letter:first-child .xf-frontcontent {
+  gap: 18px;
+}
+/* 大卡正面顶部一行：方向标签 + 编号说明 */
+.xf-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.xf-idx {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #AB5870;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xf-front.is-in .xf-idx { color: #6A3F65; }
+#letter-list .letter:first-child .xf-panel {
+  padding: 20px 22px;
+}
+#letter-list .letter:first-child .xf-title strong {
+  font-size: 36px;
+}
+#letter-list .letter:first-child .xf-bar {
+  width: 72px;
+  height: 16px;
+}
+#letter-list .letter:first-child .xf-meta {
+  margin-top: 8px;
+}
+#letter-list .letter:first-child .xf-foot {
+  margin-top: 14px;
+}
+/* 大卡柔光球按比例放大一点，别在大卡里显得太小 */
+#letter-list .letter:first-child .xf-orb i:nth-child(1) { width: 110px; height: 110px; }
+#letter-list .letter:first-child .xf-orb i:nth-child(2) { width: 190px; height: 190px; }
+#letter-list .letter:first-child .xf-orb i:nth-child(3) { width: 52px; height: 52px; }
+/* 大卡背面：信封、正文、落款同步放大，仍居中排版 */
+#letter-list .letter:first-child .xf-backcontent {
+  gap: 12px;
+}
+#letter-list .letter:first-child .xf-envelope {
+  width: 126px;
+  height: 88px;
+}
+#letter-list .letter:first-child .xf-seal {
+  width: 96px;
+  height: 10px;
+}
+#letter-list .letter:first-child .xf-text {
+  max-width: 520px;
+  line-height: 1.8;
+  -webkit-line-clamp: 6;
+}
+#letter-list .letter:first-child .xf-sign {
+  max-width: 520px;
+}
+
+/* 窄屏：大卡尺寸收一档，字号仍守 12 / 24，不降档 */
+@media (max-width: 600px) {
+  #letter-list .letter:first-child .xf-face {
+    padding: 16px;
+  }
+  #letter-list .letter:first-child .xf-panel {
+    padding: 14px 16px;
+  }
+  #letter-list .letter:first-child .xf-title strong {
+    font-size: 24px;
+  }
+  #letter-list .letter:first-child .xf-bar {
+    width: 54px;
+    height: 12px;
+  }
+  #letter-list .letter:first-child .xf-envelope {
+    width: 96px;
+    height: 67px;
+  }
+  #letter-list .letter:first-child .xf-text,
+  #letter-list .letter:first-child .xf-sign {
+    max-width: 100%;
+  }
+}
+
+/* ============================================================
    12/17 门厅换门面背景 + 按钮浮到画面中下部
    ------------------------------------------------------------
    - 全站 body 背景（img/lobby-bg.webp）三页共用，不能直接换；
@@ -2818,10 +3439,12 @@ body.page-home {
   background-size: contain, cover;
 }
 
-/* 按钮 + 提醒的共同定位层：中心钉在 70% 高度（落在落日上方） */
+/* 按钮 + 提醒的共同定位层：中心钉在视口 75% 高度。
+   注意 75% 百分比相对的是 main（被 snow.js 加了 position:relative）而不是视口，
+   所以这里用 calc(75vh - 68px)：68px = nav 高 64 + 底边框 4，main 顶从这往下开始。 */
 body.page-home .lobby-stage {
   position: absolute;
-  top: 70%;
+  top: calc(75vh - 68px);
   left: 48%;
   width: min(38%, 480px);
   transform: translate(-50%, -50%);
@@ -2893,4 +3516,139 @@ body.page-home .lobby-actions .btn-lobby {
    想恢复：把下面这行的 display:none 删掉即可（其他页面 slogan 不受影响）。 */
 body.page-home .lobby-slogan {
   display: none;
+}
+
+/* ============================================================
+   12/18 门厅顶部：还原通栏导航，把白底改成毛玻璃半透明（试稿）
+   ------------------------------------------------------------
+   用户反馈 B 的悬浮小窗不好看 → 先还原成原来的整条导航，
+   只把背景从实白换成半透明白 + backdrop blur，让天空/云透上来；
+   原来的 4px 粉色底线保留。只作用门厅，写信页/信箱页不变。
+   ============================================================ */
+body.page-home .nav {
+  background: rgba(255, 245, 247, 0.58);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+
+/* ============================================================
+   12/18 门厅导航：毛玻璃覆盖层（只作用 body.page-home）
+   ------------------------------------------------------------
+   替换上面 0.58 试稿：背景降到 0.32，边框改 2px 深靛紫硬边，
+   当前页改成奶油白半透明小方块 + 粉色硬阴影。其他页面不受影响。
+   ============================================================ */
+body.page-home .nav {
+  position: relative;
+  background: rgba(255, 240, 250, 0.32) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  border-bottom: 2px solid rgba(59, 45, 92, 0.35) !important;
+  box-shadow: 0 2px 0 rgba(201, 91, 138, 0.25);
+}
+
+body.page-home .nav-link {
+  box-sizing: border-box;
+  color: #3B2D5C;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+body.page-home .nav-link:hover {
+  color: #3B2D5C;
+}
+
+body.page-home .nav-link::before,
+body.page-home .nav-link::after {
+  background-color: rgba(255, 248, 231, 0.65);
+}
+
+body.page-home .nav-link.is-current {
+  background: rgba(255, 248, 231, 0.72) !important;
+  color: #3B2D5C !important;
+  border: 2px solid #3B2D5C;
+  border-radius: 0;
+  box-shadow: 3px 3px 0 rgba(201, 91, 138, 0.65);
+  text-shadow: none;
+}
+
+body.page-home .nav-link.is-current::before,
+body.page-home .nav-link.is-current::after {
+  background-color: transparent;
+}
+
+/* ============================================================
+   12/18 门厅导航：通透玻璃条（只作用 body.page-home）
+   ------------------------------------------------------------
+   nav 从文档流改成 fixed 56px，背景用透明渐变 + backdrop blur，
+   去掉整条红线/厚边框；当前页改成半透明奶油玻璃胶囊。
+   背景图位置上移，让云/星进入导航背后；main 补 56px 顶距。
+   ============================================================ */
+body.page-home .nav {
+  position: fixed !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  height: 56px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.30),
+    rgba(255, 240, 250, 0.12)
+  ) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.45) !important;
+  box-shadow: inset 0 -1px 0 rgba(59, 45, 92, 0.18) !important;
+}
+
+body.page-home .nav-link {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #3B2D5C;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+body.page-home .nav-link:hover {
+  color: #3B2D5C;
+}
+
+body.page-home .nav-link::before,
+body.page-home .nav-link::after {
+  display: none !important;
+}
+
+body.page-home .nav-link.is-current {
+  background: rgba(255, 248, 231, 0.55) !important;
+  border: 1px solid rgba(255, 255, 255, 0.75) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 0 0 1px rgba(59, 45, 92, 0.25) !important;
+  color: #3B2D5C !important;
+  text-shadow: none;
+}
+
+/* 让图片顶部的云/星进入固定导航背后 */
+body.page-home {
+  background-position: center 15%, center center !important;
+}
+
+/* fixed 导航脱离文档流，给内容区补回顶距 */
+body.page-home main {
+  padding-top: 56px;
+}
+
+/* 12/18 修正：contain + 上移会把城市顶离底部；改成撑满视口高度，
+   顶部云/星进导航背后，城市仍贴底（左右各裁约 85px，标题不受影响）。 */
+body.page-home {
+  background-position: center top, center center !important;
+  background-size: auto 100%, cover !important;
+}
+
+/* 12/18 修正：恢复整张背景图完整显示（contain + 底部对齐），
+   不再裁掉左右边缘；导航背后回到天空渐变，但图片四边全部露出。 */
+body.page-home {
+  background-position: center bottom, center center !important;
+  background-size: contain, cover !important;
 }
