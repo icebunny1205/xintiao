@@ -2325,8 +2325,9 @@ main {
 .env-letter-hint {
   position: fixed;
   left: 50%;
-  bottom: 24px;
-  transform: translateX(-50%);
+  bottom: 8px;   /* 压到最底边；靠左放，避开信纸末尾居中的「只看不存 / 保存」按钮 */
+  left: 16px;
+  transform: none;
   margin: 0;
   padding: 4px 12px;
   display: none;

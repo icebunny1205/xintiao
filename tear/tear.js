@@ -8,7 +8,7 @@
      按钮上写一句：  onclick="Tear.open()"
 
    这个文件不碰 localStorage、不引 store.js —— 撕的是还没存过的草稿。
-   撕完什么都不留，这是对的。 */
+   撕完什么都不留正文；只在收尾时通过 window.LetGo 记一次「放下」的次数（1 层纸屑 / 纸灰）。 */
 
 (function () {
   'use strict';
@@ -19,6 +19,7 @@
   var EDGE_TOL   = 0.06;   /* 离纸边多近算碰到边 */
   var GAP        = 7;      /* 每撕一次，碎块往外弹开多少 px */
   var CLOSE_AFTER = 1100;  /* 掉完之后隔多少毫秒关掉覆盖层 */
+  var LETGO_STAY = 1650;   /* 放下罐接收动画停留多久再关（有 LetGo 时用它代替 CLOSE_AFTER） */
 
   /* 烧纸（和撕纸并列的另一个结局） */
   var BURN_CELL     = 12;   /* 像素格边长 */
@@ -48,6 +49,17 @@
   var textScroll = 0;   /* 字滚到哪儿了，新碎块要跟着滚到同一处 */
   var onDone = null;    /* 撕完要不要做点什么（一般不用） */
   var savedScroll = ''; /* 进来之前页面锁没锁滚动，出去要还原 */
+  var pendingTimers = [];  /* 撕/烧过程中挂起的延时；close() 时全清，取消后不再计数 */
+
+  function later(fn, ms) {
+    var id = setTimeout(function () {
+      var i = pendingTimers.indexOf(id);
+      if (i >= 0) { pendingTimers.splice(i, 1); }
+      fn();
+    }, ms);
+    pendingTimers.push(id);
+    return id;
+  }
 
   /* 烧纸用的状态（和撕纸互不干扰，各自一套） */
   var burnCv = null, burnCtx = null;   /* 接管纸面的 canvas */
@@ -385,8 +397,32 @@
 
     if (cracks.length >= MAX_TEARS) {
       state = 'falling';
-      setTimeout(fall, 520);
+      later(fall, 520);
     }
+  }
+
+  /* 收尾：纸屑（tear）或纸灰（ash）落进情绪种子罐，停一拍再关。
+     没有 LetGo 时退回旧文案，不影响撕纸本身。 */
+  function letGoMoment(kind) {
+    /* 覆盖层已被取消/关闭时，挂起的延时不能再记一次，也不能往已卸载的节点上写 */
+    if (!overlay || !window.LetGo || typeof LetGo.record !== 'function') {
+      return false;
+    }
+    var before = (typeof LetGo.get === 'function') ? LetGo.get().count : 0;
+    var state = LetGo.record(kind);
+    var box = document.createElement('div');
+    box.className = 'tear-letgo';
+    box.setAttribute('aria-hidden', 'true');
+    var line = (typeof LetGo.momentLine === 'function')
+      ? LetGo.momentLine(before, state.count)
+      : (state.count >= (LetGo.CAP || 5)
+        ? '放下了。种子冒芽了。'
+        : '放下了。这是第 ' + state.count + ' 次。');
+    box.innerHTML = LetGo.jarHTML(state) + '<p class="tear-letgo-text">' + line + '</p>';
+    overlay.appendChild(box);
+    choice.hidden = true;   /* 收下这一刻，不再留着「改文字」 */
+    hint.textContent = '';
+    return true;
   }
 
   function fall() {
@@ -397,10 +433,17 @@
       p.wrap.style.transform = 'translate(' + (p.jx * 5).toFixed(1) + 'px, 118vh) ' +
                                'rotate(' + (p.rot * 4 + spin).toFixed(1) + 'deg)';
     });
-    setTimeout(function () {
+    later(function () {
       state = 'done';
+      if (letGoMoment('tear')) {
+        later(function () {
+          close();
+          if (typeof onDone === 'function') onDone();
+        }, LETGO_STAY);
+        return;
+      }
       hint.textContent = '没有了。';
-      setTimeout(function () {
+      later(function () {
         close();
         if (typeof onDone === 'function') onDone();
       }, CLOSE_AFTER);
@@ -602,13 +645,20 @@
       burnOn = false;
       burnTimer = 0;
       state = 'done';
-      hint.textContent = '没有了。';
-      setTimeout(function () {
-        close();
-        if (typeof onDone === 'function') onDone();
-      }, CLOSE_AFTER);
+      if (letGoMoment('ash')) {
+        later(function () {
+          close();
+          if (typeof onDone === 'function') onDone();
+        }, LETGO_STAY);
+      } else {
+        hint.textContent = '没有了。';
+        later(function () {
+          close();
+          if (typeof onDone === 'function') onDone();
+        }, CLOSE_AFTER);
+      }
     } else {
-      burnTimer = setTimeout(burnTick, BURN_SPARK_MS);
+      burnTimer = later(burnTick, BURN_SPARK_MS);
     }
   }
 
@@ -639,7 +689,7 @@
     hint.textContent = '';
     burnRender();
     burnOn = true;
-    burnTimer = setTimeout(burnTick, BURN_SPARK_MS);
+    burnTimer = later(burnTick, BURN_SPARK_MS);
   }
 
   /* ================= 鼠标 ================= */
@@ -714,6 +764,9 @@
   /* ================= 关掉覆盖层 ================= */
   function close() {
     if (!overlay) return;
+    /* 取消时把所有挂起的收尾延时清掉，否则关掉后还会记数、还会报错 */
+    pendingTimers.forEach(function (id) { clearTimeout(id); });
+    pendingTimers = [];
     overlay.removeEventListener('pointerdown', onDown);
     overlay.removeEventListener('pointermove', onMove);
     overlay.removeEventListener('pointerup', finish);
@@ -838,6 +891,9 @@
     choice.appendChild(burnBtn);
     choice.appendChild(editBtn);
     overlay.appendChild(choice);
+
+    /* 情绪种子入口：贴在撕纸界面的下方，点开看放下了几次（不占撕纸/烧纸区域） */
+    if (window.LetGo && typeof LetGo.attach === 'function') { LetGo.attach(overlay); }
 
     mount.appendChild(overlay);
 

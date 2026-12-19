@@ -8,12 +8,86 @@
 <link rel="preload" href="fonts/ark-12px-zh.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=10">
 <link rel="stylesheet" href="tear/tear.css?v=3">
+<link rel="stylesheet" href="letgo.css?v=7">
+<style>
+/* From Uiverse.io by adamgiebl - https://uiverse.io/adamgiebl/good-mouse-67
+   MIT License, Copyright (c) adamgiebl (Adam Giebl)
+
+   12/19 仅门厅顶部「门厅 / 信箱」两颗按钮：在 Uiverse 拟态按钮源码上优化。
+   保留 50px 胶囊、双向内阴影、悬停四周外阴影、0.2s ease-in-out；
+   12/19 晚配色改成与门厅蓝紫天空/粉紫晚霞同一组：
+   奶白偏粉的玻璃面 + 天蓝紫内阴影 + 深靛紫字；当前页用更亮的奶白面 + 梅紫字。 */
+body.page-home .nav .nav-link.neu-nav {
+  --neu-face: rgba(255, 246, 252, 0.30);  /* 奶白微粉玻璃面，叠在蓝紫天空上不显灰 */
+  --neu-face-lit: rgba(255, 246, 252, 0.54); /* 当前页：更亮的奶白面 */
+  --neu-dark: rgba(86, 104, 214, 0.30);   /* 内阴影用天蓝紫，不再用灰紫 */
+  --neu-light: rgba(255, 255, 255, 0.82);
+  --neu-ink: #2E2360;                     /* 深靛紫字，和天空同色系 */
+  --neu-ink-cur: #4A1E5E;                 /* 当前页：梅紫字，衔接粉紫晚霞 */
+
+  box-sizing: border-box;
+  height: 48px;
+  min-width: 128px;
+  padding: 10px 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Ark Pixel", monospace;
+  font-size: 22px;
+  line-height: 28px;
+  -webkit-font-smoothing: none;
+  letter-spacing: 0;
+  text-decoration: none;
+  background: var(--neu-face) !important;
+  color: var(--neu-ink) !important;
+  border-radius: 50px !important;
+  border: 1px solid rgba(255, 255, 255, 0.80) !important;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow:
+    inset 4px 4px 10px var(--neu-dark),
+    inset -4px -4px 10px var(--neu-light) !important;
+  text-shadow: none !important;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+
+/* 悬停 / 聚焦：照搬源码「内阴影收小 + 四周外阴影浮起」 */
+body.page-home .nav .nav-link.neu-nav:hover,
+body.page-home .nav .nav-link.neu-nav:focus {
+  background: rgba(255, 246, 252, 0.42) !important;
+  box-shadow:
+    inset 2px 2px 5px var(--neu-dark),
+    inset -2px -2px 5px var(--neu-light),
+    2px 2px 5px var(--neu-dark),
+    -2px -2px 5px var(--neu-light) !important;
+  color: var(--neu-ink) !important;
+  outline: none;
+  transition-delay: 0s;
+}
+
+body.page-home .nav .nav-link.neu-nav:focus-visible {
+  outline: 2px solid #FFF3FA !important;
+  outline-offset: 2px;
+}
+
+/* 当前页：更亮的奶白面 + 梅紫字，仍保留按下内阴影 */
+body.page-home .nav .nav-link.neu-nav.is-current {
+  background: var(--neu-face-lit) !important;
+  border: 1px solid rgba(255, 255, 255, 0.90) !important;
+  box-shadow:
+    inset 6px 6px 12px var(--neu-dark),
+    inset -4px -4px 10px var(--neu-light),
+    0 2px 10px rgba(74, 30, 94, 0.16) !important;
+  color: var(--neu-ink-cur) !important;
+}
+</style>
 </head>
 <body class="page-home">
 
 <nav class="nav">
-  <a class="nav-link is-current" href="home.html">门厅</a>
-  <a class="nav-link nav-mail" href="mailbox.html" id="nav-mail">信箱<span class="mail-dot" id="mail-dot" hidden aria-hidden="true"></span></a>
+  <a class="nav-link neu-nav is-current" href="home.html">门厅</a>
+  <a class="nav-link neu-nav nav-mail" href="mailbox.html" id="nav-mail">信箱<span class="mail-dot" id="mail-dot" hidden aria-hidden="true"></span></a>
 </nav>
 
 <main class="lobby">
@@ -23,8 +97,8 @@
     <!-- 12/17：按钮 + 来信提醒一起钉在画面中下部，提醒贴在两颗按钮正下方 -->
     <div class="lobby-stage">
       <div class="lobby-actions">
-        <a class="btn-lobby" href="write.html">寄给未来</a>
-        <button class="btn-lobby" type="button" onclick="Tear.open()">说完，撕掉</button>
+        <a class="btn-lobby" href="write.html">寄信</a>
+        <button class="btn-lobby" type="button" onclick="Tear.open()">发泄</button>
       </div>
 
       <!-- 来信提醒：只有浏览器支持桌面通知时才显示这个开关 -->
@@ -46,7 +120,8 @@
 <script src="store.js"></script>
 <script src="sound.js"></script>
 <script src="arrival.js"></script>
-<script src="tear/tear.js"></script>
+<script src="letgo.js?v=7"></script>
+<script src="tear/tear.js?v=7"></script>
 <script src="jump.js"></script>
 <script src="snow.js"></script>
 <script>
@@ -62,6 +137,8 @@
   }
 
   paintDot();
+  /* 浏览器后退走 bfcache 时脚本不会重跑，信箱看过信回来后红点要跟着灭 */
+  window.addEventListener("pageshow", paintDot);
   /* 已经授权过的：进页面时若有新到期信，顺手补一次通知 */
   if (window.Arrival && Arrival.permission && Arrival.permission() === "granted") {
     Arrival.notify();

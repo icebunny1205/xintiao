@@ -1,0 +1,500 @@
+/* 信条 · 情绪种子（letgo）样式
+   两处共用一只像素罐：撕纸界面下方的入口小罐（.letgo-entry）与撕完 / 烧完的接收瞬间（.tear-letgo）。
+   罐子本体是一张 48×82 的像素 SVG（在 letgo.js 里拼出来），这里只管摆位与卡片。
+   颜色沿用撕纸那套纸色与全站靛紫，不碰其他页面。 */
+
+.lg-jar,
+.letgo-entry,
+.lg-mask,
+.tear-letgo {
+  --lg-paper: #fff9f2;
+  --lg-edge: #6b5a86;
+  --lg-pink: #e1bad0;
+  --lg-ink: #5c4a72;
+  --lg-plum: #3b2d5c;
+  --lg-font: "Ark Pixel", "Courier New", monospace;
+}
+
+/* ---------- 罐子（基准 48×82，按外层盒子等比缩放） ---------- */
+.lg-jar {
+  position: relative;
+  display: inline-block;
+  width: 104px;        /* 高度跟着 SVG 的 viewBox 走：空罐矮、开花高 */
+  flex: none;
+  vertical-align: bottom;
+  line-height: 0;
+}
+.lg-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* ---------- 撕纸界面下方的入口 ---------- */
+/* 入口在 tear overlay 底部居中，比原来大一圈、也抬起来一点，不再贴着屏幕下沿。
+   overlay 底部留出位置，内容整体上移，不压住 hint / 选择按钮。 */
+.tear-overlay { padding-bottom: 0; }
+
+.letgo-entry {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(18px, 3vh, 32px);
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--lg-font);
+  color: var(--lg-plum);
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: transform .16s ease, opacity .18s ease, visibility .18s;
+}
+.letgo-entry .lg-jar {
+  width: clamp(113px, 17.25vh, 156px);   /* 上一版的 75% */
+  animation: lg-bob 5.2s ease-in-out infinite;
+}
+@keyframes lg-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+.lg-entry-tag {
+  position: relative;
+  z-index: 2;
+  display: inline-block;
+  margin-top: -5px;
+  padding: 2px 10px 1px;
+  background: #fff8e7;
+  border: 2px solid var(--lg-plum);
+  border-radius: 2px;
+  box-shadow: 2px 2px 0 #c95b8a;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--lg-plum);
+  white-space: nowrap;
+  transform: rotate(-2deg);
+}
+.letgo-entry:hover { transform: translateX(-50%) translateY(-3px); }
+.letgo-entry:hover .lg-entry-tag {
+  box-shadow: 3px 3px 0 #c95b8a;
+  transform: rotate(-1deg);
+}
+.letgo-entry:active { transform: translateX(-50%) translateY(1px); }
+/* 纸写长 / 按钮展开会压到罐子时，入口暂时让位，避免叠在一起 */
+.letgo-entry.is-clear {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.letgo-entry:focus-visible {
+  outline: 3px solid #9e2148;
+  outline-offset: 6px;
+}
+/* 撕完 / 烧完的接收瞬间，让位给中间浮出的那只罐子 */
+.tear-overlay:has(.tear-letgo) .letgo-entry,
+.tear-overlay:has(.tear-letgo) .letgo-garden-entry {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ---------- 花房常驻入口：罐子右侧的小纸签，0 朵也能点开 ---------- */
+.letgo-garden-entry {
+  position: absolute;
+  left: calc(50% + clamp(60px, 9.8vh, 88px));
+  bottom: clamp(26px, 4.2vh, 46px);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 4px 9px 3px 7px;
+  border: 2px solid var(--lg-plum);
+  border-radius: 2px;
+  background: #fff8e7;
+  box-shadow: 2px 2px 0 #c95b8a;
+  font-family: var(--lg-font);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--lg-plum);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transform: rotate(2deg);
+  transition: transform .16s ease, opacity .18s ease, visibility .18s;
+}
+.lg-garden-tab-icon {
+  flex: none;
+  display: inline-flex;
+  width: 13px;
+  height: 13px;
+}
+.lg-garden-num { color: #9e2148; }
+.letgo-garden-entry:hover {
+  transform: rotate(1deg) translateY(-2px);
+  box-shadow: 3px 3px 0 #c95b8a;
+}
+.letgo-garden-entry:active { transform: rotate(2deg) translateY(1px); }
+.letgo-garden-entry:focus-visible {
+  outline: 3px solid #9e2148;
+  outline-offset: 4px;
+}
+/* 长纸 / 展开按钮压到罐子时，花房入口跟着罐子一起让位 */
+.letgo-entry.is-clear ~ .letgo-garden-entry {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  .tear-overlay { padding-bottom: 0; }
+  .letgo-entry { bottom: clamp(10px, 2.4vh, 18px); }
+  .letgo-entry .lg-jar { width: clamp(99px, 17.25vh, 129px); }
+  .lg-entry-tag { font-size: 12px; padding: 2px 8px; }
+  .letgo-garden-entry {
+    left: calc(50% + clamp(58px, 9.6vh, 76px));
+    bottom: clamp(22px, 4vh, 34px);
+    gap: 4px;
+    padding: 3px 7px 2px 6px;
+    font-size: 12px;
+  }
+  .lg-garden-tab-icon { width: 11px; height: 11px; }
+}
+
+
+/* ---------- 点开的小卡片 ---------- */
+.lg-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: rgba(59, 45, 92, .38);
+}
+.lg-mask[hidden] { display: none; }
+
+.lg-card {
+  position: relative;
+  width: min(352px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 20px 20px 16px;
+  background: #fff9f3;
+  border: 4px solid var(--lg-plum);
+  border-radius: 4px;
+  box-shadow: 6px 6px 0 #c95b8a;
+  text-align: center;
+  font-family: var(--lg-font);
+  color: var(--lg-plum);
+  -webkit-font-smoothing: none;
+}
+.lg-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lg-edge);
+  font: 22px/1 var(--lg-font);
+  cursor: pointer;
+}
+.lg-close:hover { color: #9e2148; }
+.lg-close:focus-visible { outline: 3px solid #9e2148; outline-offset: 1px; }
+
+.lg-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--lg-plum);
+  letter-spacing: 1px;
+}
+.lg-big {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 122px;
+  margin: 6px 0 2px;
+}
+.lg-big .lg-jar { width: 150px; }
+.lg-count {
+  margin: 4px 0 4px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #9e2148;
+}
+.lg-note {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--lg-ink);
+}
+
+/* 开花后：起名收进花房 */
+.lg-name-form {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+  margin: 2px 0 8px;
+}
+.lg-name-form[hidden] { display: none; }
+.lg-name-input {
+  flex: 1;
+  min-width: 0;
+  width: 150px;
+  padding: 6px 10px;
+  box-sizing: border-box;
+  border: 2px solid var(--lg-edge);
+  border-radius: 2px;
+  background: #fffdf8;
+  color: var(--lg-plum);
+  font: 14px/1.5 var(--lg-font);
+}
+.lg-name-input::placeholder { color: #b3a2bc; }
+.lg-name-input:focus-visible {
+  outline: 3px solid #9e2148;
+  outline-offset: 2px;
+  border-color: #9e2148;
+}
+.lg-name-btn {
+  flex: none;
+  padding: 6px 12px;
+  border: 2px solid var(--lg-plum);
+  border-radius: 2px;
+  background: #f7b4cc;
+  color: var(--lg-plum);
+  box-shadow: 2px 2px 0 #c95b8a;
+  font: 13px/1.5 var(--lg-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lg-name-btn:hover { background: #ffd0e0; }
+.lg-name-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #c95b8a; }
+.lg-name-btn:focus-visible { outline: 3px solid #9e2148; outline-offset: 2px; }
+.lg-name-err {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #9e2148;
+}
+.lg-name-err[hidden] { display: none; }
+
+/* 花房：命名过的花按时间倒序摆在这里 */
+.lg-garden {
+  margin: 2px 0 12px;
+  padding: 9px 10px 8px;
+  border: 2px dashed #d9c2cf;
+  border-radius: 3px;
+  background: #fffaf5;
+  text-align: left;
+}
+.lg-garden[hidden] { display: none; }
+.lg-garden-title {
+  margin: 0 0 5px;
+  font-size: 13px;
+  line-height: 1.6;
+  font-weight: 400;
+  color: var(--lg-ink);
+  letter-spacing: 1px;
+}
+.lg-garden-list[hidden] { display: none; }
+.lg-garden-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 118px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.lg-garden-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--lg-plum);
+}
+.lg-garden-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+}
+.lg-mini { display: block; width: 100%; height: 100%; }
+.lg-garden-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lg-garden-at {
+  flex: none;
+  font-size: 11px;
+  color: #a18c9b;
+}
+
+/* 常驻入口点开的花房弹窗 */
+.lg-garden-sub {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--lg-ink);
+}
+.lg-garden-shelf {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  min-height: 86px;
+  box-sizing: border-box;
+  border: 2px dashed #d9c2cf;
+  border-radius: 3px;
+  background: #fffaf5;
+  text-align: left;
+}
+.lg-garden-list-full {
+  max-height: min(46vh, 300px);
+  gap: 4px;
+}
+.lg-garden-list-full .lg-garden-item {
+  padding: 3px 2px 3px;
+  font-size: 14px;
+  border-bottom: 1px dashed #eadbe2;
+}
+.lg-garden-list-full .lg-garden-item:last-child { border-bottom: 0; }
+.lg-garden-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 4px 10px;
+  text-align: center;
+}
+.lg-garden-empty[hidden] { display: none; }
+.lg-garden-empty-icon {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  opacity: .38;
+}
+.lg-garden-empty-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.8;
+  color: #9b8397;
+}
+
+.lg-tip {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #a18c9b;
+}
+.lg-empty-btn {
+  padding: 6px 14px;
+  border: 2px solid #d9c2cf;
+  border-radius: 2px;
+  background: transparent;
+  color: #8a6f85;
+  font: 12px/1.6 var(--lg-font);
+  cursor: pointer;
+}
+.lg-empty-btn[hidden] { display: none; }
+.lg-empty-btn:hover { background: #fbeef4; }
+.lg-empty-btn.is-confirm {
+  border-color: #9e2148;
+  color: #9e2148;
+  background: #fdeef4;
+}
+.lg-empty-btn:focus-visible { outline: 3px solid #9e2148; outline-offset: 2px; }
+
+/* ---------- 撕完 / 烧完的接收瞬间（覆盖层里） ---------- */
+.tear-letgo {
+  position: absolute;
+  left: 50%;
+  bottom: 15vh;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  animation: tear-letgo-in .5s cubic-bezier(.2, .8, .3, 1) both;
+}
+@keyframes tear-letgo-in {
+  from { opacity: 0; transform: translate(-50%, 26px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+.tear-letgo .lg-jar { width: clamp(113px, 17.25vh, 156px); }
+.tear-letgo .lg-layer-new {
+  animation: tear-letgo-layer .38s ease .22s both;
+}
+@keyframes tear-letgo-layer {
+  from { transform: translateY(-9px); opacity: .3; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+.tear-letgo-text {
+  margin: 0;
+  padding: 2px 10px 1px;
+  background: #fff8e7;
+  border: 2px solid #3b2d5c;
+  border-radius: 2px;
+  box-shadow: 2px 2px 0 #c95b8a;
+  font: 14px/1.6 "Ark Pixel", "Courier New", monospace;
+  color: #3b2d5c;
+  text-align: center;
+  animation: tear-letgo-fade .35s ease .12s both;
+}
+@keyframes tear-letgo-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 600px) {
+  .lg-card { padding: 16px 14px 12px; }
+  .lg-big { min-height: 104px; }
+  .lg-big .lg-jar { width: 120px; }
+  .tear-letgo .lg-jar { width: clamp(99px, 17.25vh, 129px); }
+}
+
+/* 屏幕较矮时罐子略收一点并贴近底部，纸条仍然保持正居中 */
+@media (max-height: 820px) and (min-width: 601px) {
+  .tear-overlay { padding-bottom: 12px; }
+  .letgo-entry { bottom: 10px; }
+  .letgo-entry .lg-jar { width: clamp(100px, 16.6vh, 127px); }
+  .tear-letgo .lg-jar { width: clamp(100px, 16.6vh, 127px); }
+}
+@media (max-width: 600px) and (max-height: 700px) {
+  .tear-overlay { padding-bottom: 16px; }
+  .letgo-entry { bottom: 8px; }
+  .letgo-entry .lg-jar { width: clamp(88px, 15vh, 106px); }
+  .tear-letgo .lg-jar { width: clamp(88px, 15vh, 106px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letgo-entry .lg-jar,
+  .letgo-garden-entry { transition: none; }
+  .tear-letgo,
+  .tear-letgo-text,
+  .tear-letgo .lg-layer-new { animation: none; }
+  .letgo-entry { transition: none; }
+}

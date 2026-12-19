@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星云预览 · 亮星 / 收到</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    background: #070614; color: #E9D5FF;
+  }
+  .sky {
+    position: relative; overflow: hidden; min-height: 100vh; padding: 40px 24px;
+    background:
+      radial-gradient(ellipse 46% 34% at 16% 26%, rgba(255,120,180,.20), transparent 62%),
+      radial-gradient(ellipse 42% 30% at 80% 18%, rgba(150,110,255,.22), transparent 64%),
+      radial-gradient(ellipse 50% 36% at 72% 78%, rgba(178,120,255,.18), transparent 66%),
+      radial-gradient(ellipse 38% 30% at 24% 84%, rgba(255,140,190,.12), transparent 64%),
+      radial-gradient(circle at 50% 46%, rgba(60,44,110,.32), transparent 72%),
+      linear-gradient(155deg, #0B0B1F 0%, #181535 50%, #2A2148 100%);
+    box-shadow: inset 0 0 160px rgba(3,3,16,.72), inset 0 0 42px rgba(3,3,18,.46);
+  }
+  .sky::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      radial-gradient(ellipse at 50% 48%, transparent 44%, rgba(4,4,16,.52) 100%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
+    background-size: 100% 100%, 180px 180px;
+    opacity: .42; mix-blend-mode: overlay;
+  }
+  .sky::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(circle at 5.5% 19%, rgba(255,255,255,.72) 0 .8px, transparent 1.9px),
+      radial-gradient(circle at 12% 72%, rgba(255,209,227,.62) 0 1.1px, transparent 2.4px),
+      radial-gradient(circle at 23% 43%, rgba(228,204,255,.58) 0 .7px, transparent 1.7px),
+      radial-gradient(circle at 31% 8%, rgba(255,255,255,.60) 0 .6px, transparent 1.5px),
+      radial-gradient(circle at 37% 64%, rgba(255,209,227,.55) 0 1px, transparent 2.2px),
+      radial-gradient(circle at 46% 24%, rgba(228,204,255,.68) 0 .85px, transparent 2px),
+      radial-gradient(circle at 54% 86%, rgba(255,255,255,.52) 0 .7px, transparent 1.6px),
+      radial-gradient(circle at 62% 13%, rgba(255,209,227,.66) 0 1.05px, transparent 2.3px),
+      radial-gradient(circle at 69% 49%, rgba(228,204,255,.60) 0 .65px, transparent 1.5px),
+      radial-gradient(circle at 78% 30%, rgba(255,255,255,.70) 0 .9px, transparent 2.1px),
+      radial-gradient(circle at 84% 79%, rgba(255,209,227,.58) 0 1.1px, transparent 2.4px),
+      radial-gradient(circle at 91% 11%, rgba(228,204,255,.64) 0 .75px, transparent 1.8px),
+      radial-gradient(circle at 96% 57%, rgba(255,255,255,.56) 0 .65px, transparent 1.5px),
+      radial-gradient(circle at 66% 71%, rgba(255,255,255,.48) 0 1px, transparent 2.1px);
+    opacity: .68; animation: sky-dust-twinkle 7.6s ease-in-out infinite;
+  }
+  @keyframes sky-dust-twinkle { 0%,100% { opacity: .34; } 50% { opacity: .72; } }
+
+  .preview { position: relative; z-index: 2; max-width: 920px; margin: 0 auto; }
+  .preview h1 { margin: 0 0 6px; font-size: 18px; font-weight: 500; color: #F3E6FF; letter-spacing: .04em; }
+  .preview p { margin: 0 0 28px; font-size: 12px; color: #B9A5C9; }
+  .stage {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+  }
+  .card {
+    position: relative; min-height: 330px; border-radius: 18px;
+    border: 1px solid rgba(211,182,229,.18);
+    background:
+      radial-gradient(ellipse 60% 50% at 30% 34%, rgba(255,120,180,.12), transparent 68%),
+      radial-gradient(ellipse 60% 50% at 76% 72%, rgba(178,120,255,.14), transparent 68%),
+      linear-gradient(160deg, rgba(11,11,31,.30), rgba(24,21,53,.38));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 0; overflow: hidden;
+  }
+  .card::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
+    opacity: .22; mix-blend-mode: overlay;
+  }
+  .tag {
+    position: absolute; top: 14px; left: 16px; z-index: 3;
+    font-size: 11px; letter-spacing: .08em; color: #BDAACE;
+  }
+
+  /* ---- 星节点：与 mailbox.html 一致 ---- */
+  .star-demo {
+    --star-color: #FFB6D1; --star-rgb: 255,130,185; --star-text: #FFE4F0;
+    position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center;
+    width: 96px; border: 0; padding: 0; background: transparent;
+    color: var(--star-color); border-radius: 10px;
+    -webkit-tap-highlight-color: transparent; cursor: default;
+  }
+  .star-demo.is-in { --star-color: #D8B4FE; --star-rgb: 168,110,255; --star-text: #EDE0FF; }
+  .st-orb { position: relative; display: block; flex: 0 0 40px; width: 40px; height: 40px; isolation: isolate; }
+  .st-orb::before, .st-orb::after {
+    content: ""; position: absolute; left: 50%; top: 50%; z-index: 0; pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+  .st-orb::before {
+    width: 92px; height: 92px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(var(--star-rgb), .58) 0%, rgba(var(--star-rgb), .30) 20%, rgba(var(--star-rgb), .11) 44%, transparent 70%);
+    opacity: .9;
+  }
+  .st-orb::after {
+    width: 86px; height: 86px;
+    background:
+      linear-gradient(90deg, transparent 0%, rgba(var(--star-rgb), .0) 18%, rgba(var(--star-rgb), .42) 47%, rgba(255,255,255,.5) 50%, rgba(var(--star-rgb), .42) 53%, transparent 82%),
+      linear-gradient(0deg, transparent 0%, rgba(var(--star-rgb), .0) 18%, rgba(var(--star-rgb), .42) 47%, rgba(255,255,255,.5) 50%, rgba(var(--star-rgb), .42) 53%, transparent 82%);
+    -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0,0,0,.55) 32%, transparent 70%);
+    mask-image: radial-gradient(circle, #000 0%, rgba(0,0,0,.55) 32%, transparent 70%);
+    filter: blur(1.4px);
+    opacity: .8;
+  }
+  .st-core { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; }
+  .st-shape {
+    display: block; width: 28px; height: 28px; overflow: visible;
+    fill: currentColor; color: inherit;
+    filter: drop-shadow(0 0 6px rgba(var(--star-rgb), .9)) drop-shadow(0 0 16px rgba(var(--star-rgb), .55));
+  }
+  .star-demo.is-lock .st-core { opacity: .72; }
+  .star-demo.is-lock .st-shape { width: 22px; height: 22px; filter: drop-shadow(0 0 4px rgba(var(--star-rgb), .55)) drop-shadow(0 0 10px rgba(var(--star-rgb), .28)); }
+  .star-demo.is-lock .st-orb::before { opacity: .48; transform: translate(-50%, -50%) scale(.78); }
+  .star-demo.is-lock .st-orb::after { opacity: .38; transform: translate(-50%, -50%) scale(.76); }
+  .star-demo.is-due .st-core { animation: star-breathe 5.2s ease-in-out infinite; }
+  .star-demo.is-due .st-orb::before { animation: star-halo 5.2s ease-in-out infinite; }
+  .star-demo.is-due .st-orb::after { animation: star-ray 5.2s ease-in-out infinite; }
+  @keyframes star-breathe { 0%,100% { transform: scale(.94); } 50% { transform: scale(1.06); } }
+  @keyframes star-halo { 0%,100% { opacity: .62; transform: translate(-50%, -50%) scale(.86); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.10); } }
+  @keyframes star-ray { 0%,100% { opacity: .48; transform: translate(-50%, -50%) scale(.86); } 50% { opacity: .9; transform: translate(-50%, -50%) scale(1.12); } }
+  .st-name, .st-status {
+    box-sizing: border-box; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+    font-size: 12px; font-weight: 400; letter-spacing: normal; line-height: 1.4; text-align: center;
+    color: var(--star-text);
+    text-shadow: 0 1px 3px rgba(5,3,15,.9), 0 0 8px rgba(5,3,15,.7);
+  }
+  .st-name { margin-top: 3px; }
+  .st-status { margin-top: 2px; opacity: .9; }
+
+  .legend {
+    position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 22px;
+    margin: 20px auto 0; max-width: 920px; font-size: 12px; color: #C9B8DB;
+  }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .legend .p { background: #FF6BA9; box-shadow: 0 0 9px rgba(255,107,169,.72); }
+  .legend .u { background: #A855F7; box-shadow: 0 0 9px rgba(168,85,247,.72); }
+  @media (max-width: 640px) {
+    .stage { grid-template-columns: 1fr; }
+    .card { min-height: 250px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sky::after, .star-demo.is-due .st-core, .star-demo.is-due .st-orb::before, .star-demo.is-due .st-orb::after { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="sky">
+  <div class="preview">
+    <h1>星云预览 · 亮起来的星 / 收到的星</h1>
+    <p>与 mailbox.html 星图同一套四角星芒、光晕与背景，仅作样式预览。</p>
+    <div class="stage">
+      <div class="card">
+        <span class="tag">亮星 · 寄给未来</span>
+        <button class="star-demo is-due" type="button" aria-label="亮星，寄给未来">
+          <span class="st-orb" aria-hidden="true">
+            <span class="st-core">
+              <svg class="st-shape" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 0.8 C12.25 8.1 15.9 11.75 23.2 12 C15.9 12.25 12.25 15.9 12 23.2 C11.75 15.9 8.1 12.25 0.8 12 C8.1 11.75 11.75 8.1 12 0.8 Z"/>
+              </svg>
+            </span>
+          </span>
+          <span class="st-name">未来的自己</span>
+          <span class="st-status">可以拆了</span>
+        </button>
+      </div>
+      <div class="card">
+        <span class="tag">收到的星 · 已亮起</span>
+        <button class="star-demo is-due is-in" type="button" aria-label="收到的信，已亮起">
+          <span class="st-orb" aria-hidden="true">
+            <span class="st-core">
+              <svg class="st-shape" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 0.8 C12.25 8.1 15.9 11.75 23.2 12 C15.9 12.25 12.25 15.9 12 23.2 C11.75 15.9 8.1 12.25 0.8 12 C8.1 11.75 11.75 8.1 12 0.8 Z"/>
+              </svg>
+            </span>
+          </span>
+          <span class="st-name">来自 2025 的信</span>
+          <span class="st-status">可以拆了</span>
+        </button>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i class="p"></i>粉星 · 寄给未来 #FFB6D1</span>
+      <span><i class="u"></i>紫星 · 收到的 #D8B4FE</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,6 +1,6 @@
-/* From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/average-jellyfish-29
-   MIT License, Copyright (c) vinodjangid07 (Vinod Jangid)
-   —— 左下角那个「喇叭 / 静音」拨动开关的原型来自上面的作品，已按本站配色和类名前缀改造。 */
+/* 左下角音效开关原型来自 Uiverse.io by vinodjangid07（MIT License）
+   —— 12/19 晚外观重做为本站像素风：方角像素按钮 + 16×16 像素喇叭/静音图标，
+   保留原拨动逻辑、id/类名、localStorage 状态和无障碍属性。 */
 
 /* 信条 · 音效模块
    ------------------------------------------------------------------
@@ -204,25 +204,30 @@
   }
 
   var SWITCH_CSS = [
-    '#sfx-switch{position:fixed;left:16px;bottom:16px;z-index:45;line-height:0}', /* 高于普通内容，低于导航/预览/拆信等遮罩 */
+    '#sfx-switch{position:fixed;left:16px;bottom:16px;z-index:60;line-height:0}', /* 60：要压过 tear 全屏覆盖层（z-index 50），仍低于信封/读信等弹层（100/200/300） */
 
-    '#sfx-switch .sfx-checkboxInput{display:none}',
+    '#sfx-switch .sfx-checkboxInput{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}',
     '#sfx-switch .sfx-toggleSwitch{',
-    '  width:50px;height:50px;position:relative;display:flex;align-items:center;justify-content:center;',
-    '  background-color:rgb(39,39,39);border-radius:50%;cursor:pointer;transition-duration:.3s;',
-    '  box-shadow:2px 2px 10px rgba(0,0,0,.13);overflow:hidden}',
+    '  box-sizing:border-box;width:48px;height:48px;position:relative;display:flex;align-items:center;justify-content:center;',
+    '  background-color:#FFF5F7;border:3px solid #3B2D5C;border-radius:0;cursor:pointer;',
+    '  box-shadow:3px 3px 0 rgba(59,45,92,.55),inset 0 0 0 2px #FFE3EF;',
+    '  transition:transform 120ms steps(2,end),box-shadow 120ms steps(2,end),background-color 120ms steps(2,end)}',
     '#sfx-switch .sfx-speaker{',
     '  width:100%;height:100%;display:flex;align-items:center;justify-content:center;',
-    '  z-index:2;transition-duration:.3s}',
-    '#sfx-switch .sfx-speaker svg{width:18px;height:18px}',
+    '  z-index:2;opacity:1;transition:opacity 120ms steps(2,end)}',
     '#sfx-switch .sfx-mute-speaker{',
-    '  position:absolute;width:100%;height:100%;display:flex;align-items:center;justify-content:center;',
-    '  opacity:0;z-index:3;transition-duration:.3s}',
-    '#sfx-switch .sfx-mute-speaker svg{width:18px;height:18px}',
-    '#sfx-switch .sfx-checkboxInput:checked + .sfx-toggleSwitch .sfx-speaker{opacity:0;transition-duration:.3s}',
-    '#sfx-switch .sfx-checkboxInput:checked + .sfx-toggleSwitch .sfx-mute-speaker{opacity:1;transition-duration:.3s}',
-    '#sfx-switch .sfx-checkboxInput:active + .sfx-toggleSwitch{transform:scale(.7)}',
-    '#sfx-switch .sfx-checkboxInput:hover + .sfx-toggleSwitch{background-color:rgb(61,61,61)}'
+    '  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;',
+    '  opacity:0;z-index:3;transition:opacity 120ms steps(2,end)}',
+    '#sfx-switch .sfx-speaker svg,#sfx-switch .sfx-mute-speaker svg{',
+    '  display:block;width:34px;height:34px;shape-rendering:crispEdges;image-rendering:pixelated}',
+    '#sfx-switch .sfx-checkboxInput:hover + .sfx-toggleSwitch{background-color:#FFE3EF}',
+    '#sfx-switch .sfx-checkboxInput:checked + .sfx-toggleSwitch{background-color:#EADCE8}',
+    '#sfx-switch .sfx-checkboxInput:checked + .sfx-toggleSwitch .sfx-speaker{opacity:0}',
+    '#sfx-switch .sfx-checkboxInput:checked + .sfx-toggleSwitch .sfx-mute-speaker{opacity:1}',
+    '#sfx-switch .sfx-checkboxInput:active + .sfx-toggleSwitch{transform:translate(3px,3px);box-shadow:0 0 0 rgba(59,45,92,.55),inset 0 0 0 2px #FFE3EF}',
+    '#sfx-switch .sfx-checkboxInput:focus-visible + .sfx-toggleSwitch{',
+    '  outline:3px solid #FFE3EF;outline-offset:2px;',
+    '  box-shadow:0 0 0 5px #3B2D5C,3px 3px 0 rgba(59,45,92,.55),inset 0 0 0 2px #FFE3EF}'
   ].join('\n');
 
   function makeSwitch() {
@@ -241,14 +246,33 @@
     wrap.innerHTML = [
       '<input type="checkbox" id="sfx-checkboxInput" class="sfx-checkboxInput">',
       '<label for="sfx-checkboxInput" class="sfx-toggleSwitch">',
-      '<div class="sfx-speaker"><svg xmlns="http://www.w3.org/2000/svg" version="1.0" viewBox="0 0 75 75">',
-      '<path d="M39.389,13.769 L22.235,28.606 L6,28.606 L6,47.699 L21.989,47.699 L39.389,62.75 L39.389,13.769z" style="stroke:#fff;stroke-width:5;stroke-linejoin:round;fill:#fff;"></path>',
-      '<path d="M48,27.6a19.5,19.5 0 0 1 0,21.4M55.1,20.5a30,30 0 0 1 0,35.6M61.6,14a38.8,38.8 0 0 1 0,48.6" style="fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round"></path>',
-      '</svg></div>',
-      '<div class="sfx-mute-speaker"><svg version="1.0" viewBox="0 0 75 75" stroke="#fff" stroke-width="5">',
-      '<path d="m39,14-17,15H6V48H22l17,15z" fill="#fff" stroke-linejoin="round"></path>',
-      '<path d="m49,26 20,24m0-24-20,24" fill="#fff" stroke-linecap="round"></path>',
-      '</svg></div>',
+      /* 16×16 像素喇叭（有声：右侧两道像素声波） */
+      '<div class="sfx-speaker"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true" focusable="false">',
+      '<g fill="#3B2D5C">',
+      '<rect x="2" y="6" width="3" height="4"/>',
+      '<rect x="5" y="5" width="1" height="6"/>',
+      '<rect x="6" y="4" width="1" height="8"/>',
+      '<rect x="7" y="3" width="1" height="10"/>',
+      '<rect x="8" y="2" width="1" height="12"/>',
+      '</g><g fill="#D14F7B">',
+      '<rect x="10" y="6" width="1" height="4"/><rect x="11" y="5" width="1" height="1"/><rect x="11" y="10" width="1" height="1"/>',
+      '<rect x="13" y="4" width="1" height="1"/><rect x="14" y="5" width="1" height="6"/><rect x="13" y="11" width="1" height="1"/>',
+      '</g></svg></div>',
+      /* 16×16 像素喇叭（静音：右侧像素叉） */
+      '<div class="sfx-mute-speaker"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" aria-hidden="true" focusable="false">',
+      '<g fill="#3B2D5C">',
+      '<rect x="2" y="6" width="3" height="4"/>',
+      '<rect x="5" y="5" width="1" height="6"/>',
+      '<rect x="6" y="4" width="1" height="8"/>',
+      '<rect x="7" y="3" width="1" height="10"/>',
+      '<rect x="8" y="2" width="1" height="12"/>',
+      '</g><g fill="#9E2148">',
+      '<rect x="10" y="5" width="1" height="1"/><rect x="14" y="5" width="1" height="1"/>',
+      '<rect x="11" y="6" width="1" height="1"/><rect x="13" y="6" width="1" height="1"/>',
+      '<rect x="12" y="7" width="1" height="2"/>',
+      '<rect x="11" y="9" width="1" height="1"/><rect x="13" y="9" width="1" height="1"/>',
+      '<rect x="10" y="10" width="1" height="1"/><rect x="14" y="10" width="1" height="1"/>',
+      '</g></svg></div>',
       '</label>'
     ].join('');
 

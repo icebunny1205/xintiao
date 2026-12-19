@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>门厅 · 信条</title>
+<!-- A-13：先把像素字体拉下来，首屏标题不先从宋体跳一下 -->
+<link rel="preload" href="fonts/ark-12px-zh.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="tear/tear.css?v=3">
+<link rel="stylesheet" href="letgo.css?v=7">
+<style>
+/* From Uiverse.io by adamgiebl - https://uiverse.io/adamgiebl/good-mouse-67
+   MIT License, Copyright (c) adamgiebl (Adam Giebl)
+
+   12/19 仅门厅顶部「门厅 / 信箱」两颗按钮：在 Uiverse 拟态按钮源码上优化。
+   保留 50px 胶囊、双向内阴影、悬停四周外阴影、0.2s ease-in-out；
+   底色 #8B8CC7 35% 透明，暗面阴影同色系蓝紫，字色深靛紫。
+   作用域限定 body.page-home，其他页面与下方大按钮都不受影响。 */
+body.page-home .nav .nav-link.neu-nav {
+  --neu-face: rgba(139, 140, 199, 0.35); /* #8B8CC7 35% 透明 */
+  --neu-dark: rgba(92, 92, 145, 0.32);   /* 同色系深一档做暗面阴影 */
+  --neu-light: rgba(255, 255, 255, 0.82);
+  --neu-ink: #3B2D5C;
+
+  box-sizing: border-box;
+  height: 48px;
+  min-width: 128px;
+  padding: 10px 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Ark Pixel", monospace;
+  font-size: 22px;
+  line-height: 28px;
+  -webkit-font-smoothing: none;
+  letter-spacing: 0;
+  text-decoration: none;
+  background: var(--neu-face) !important;
+  color: var(--neu-ink) !important;
+  border-radius: 50px !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow:
+    inset 4px 4px 10px var(--neu-dark),
+    inset -4px -4px 10px var(--neu-light) !important;
+  text-shadow: none !important;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+
+/* 悬停 / 聚焦：照搬源码「内阴影收小 + 四周外阴影浮起」 */
+body.page-home .nav .nav-link.neu-nav:hover,
+body.page-home .nav .nav-link.neu-nav:focus {
+  box-shadow:
+    inset 2px 2px 5px var(--neu-dark),
+    inset -2px -2px 5px var(--neu-light),
+    2px 2px 5px var(--neu-dark),
+    -2px -2px 5px var(--neu-light) !important;
+  color: var(--neu-ink) !important;
+  outline: none;
+  transition-delay: 0s;
+}
+
+/* 当前页：停在「按下去」那档 */
+body.page-home .nav .nav-link.neu-nav.is-current {
+  background: var(--neu-face) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  box-shadow:
+    inset 6px 6px 12px var(--neu-dark),
+    inset -4px -4px 10px var(--neu-light) !important;
+  color: #7A1F3D !important;
+}
+</style>
+</head>
+<body class="page-home">
+
+<nav class="nav">
+  <a class="nav-link neu-nav is-current" href="home.html">门厅</a>
+  <a class="nav-link neu-nav nav-mail" href="mailbox.html" id="nav-mail">信箱<span class="mail-dot" id="mail-dot" hidden aria-hidden="true"></span></a>
+</nav>
+
+<main class="lobby">
+  <section class="lobby-card">
+    <p class="lobby-slogan">「有些话，现在不能说<br>——但也不该就这么丢了」</p>
+
+    <!-- 12/17：按钮 + 来信提醒一起钉在画面中下部，提醒贴在两颗按钮正下方 -->
+    <div class="lobby-stage">
+      <div class="lobby-actions">
+        <a class="btn-lobby" href="write.html">寄信</a>
+        <button class="btn-lobby" type="button" onclick="Tear.open()">发泄</button>
+      </div>
+
+      <!-- 来信提醒：只有浏览器支持桌面通知时才显示这个开关 -->
+      <div class="notify-row" id="notify-row" hidden>
+        <button class="notify-toggle" type="button" id="notify-toggle">开启来信提醒</button>
+        <span class="notify-note" id="notify-note"></span>
+      </div>
+    </div>
+
+    <!-- A-12：两条路差在哪，读这一行就能选 -->
+    <p class="lobby-help"></p>
+  </section>
+</main>
+
+
+
+<div id="tear-mount"></div>
+
+<script src="store.js"></script>
+<script src="sound.js"></script>
+<script src="arrival.js"></script>
+<script src="letgo.js?v=7"></script>
+<script src="tear/tear.js?v=7"></script>
+<script src="jump.js"></script>
+<script src="snow.js"></script>
+<script>
+/* 门厅来信提醒：有到期没看过的信，信箱导航挂红点；开提醒后到期弹一次桌面通知 */
+(function () {
+  var dot = document.getElementById("mail-dot");
+  var row = document.getElementById("notify-row");
+  var btn = document.getElementById("notify-toggle");
+  var note = document.getElementById("notify-note");
+
+  function paintDot() {
+    if (dot) { dot.hidden = !(window.Arrival && Arrival.hasNew()); }
+  }
+
+  paintDot();
+  /* 已经授权过的：进页面时若有新到期信，顺手补一次通知 */
+  if (window.Arrival && Arrival.permission && Arrival.permission() === "granted") {
+    Arrival.notify();
+  }
+
+  if (!window.Arrival || !Arrival.support()) { return; }
+
+  function paintBtn() {
+    var p = Arrival.permission();
+    if (p === "granted") {
+      btn.textContent = "来信提醒已开";
+      btn.disabled = true;
+      note.textContent = "有信到期会弹通知";
+    } else if (p === "denied") {
+      btn.textContent = "通知被浏览器拦了";
+      btn.disabled = true;
+      note.textContent = "要去浏览器设置里改";
+    } else {
+      btn.textContent = "开启来信提醒";
+      btn.disabled = false;
+      note.textContent = "";
+    }
+  }
+
+  paintBtn();
+  row.hidden = false;
+
+  btn.addEventListener("click", function () {
+    Arrival.requestPermission(function (p) {
+      paintBtn();
+      if (p === "granted") { Arrival.notify(); paintDot(); }
+    });
+  });
+})();
+</script>
+
+</body>
+</html>

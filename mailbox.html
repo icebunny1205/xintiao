@@ -29,6 +29,20 @@
   .env-share-btn:focus-visible { outline: 4px solid #9E2148; outline-offset: 4px; }
   .env-share-btn:disabled { opacity: .55; cursor: default; }
 
+  /* 12/19 单封备份：封着时跟在「回收这封信」下，拆开时固定到分享按钮上方。
+     和分享按钮同款样式（.env-share-btn），封着/拆开都能点，盲封未到期也能导出去留底。 */
+  .env-save-row { display: flex; justify-content: center; margin-top: 4px; }
+  .env-mask.is-open .env-save-row {
+    position: fixed;
+    left: 50%;
+    bottom: 144px;
+    transform: translateX(-50%);
+    margin: 0;
+    z-index: 9;
+  }
+  .env-mask.is-confirming .env-save-row,
+  .env-mask.is-recycling .env-save-row { display: none; }
+
   /* v7 盲封：分享模式二选一（默认盲封），盲封下隐藏「复制正文」 */
   .share-mode { margin: 0 0 12px; padding: 0; border: 0; }
   .share-mode-legend { margin: 0 0 6px; font-size: 12px; line-height: 1.6; color: var(--ink); }
@@ -129,6 +143,361 @@
   .mb-tool-btn:focus-visible { outline: 4px solid #9E2148; outline-offset: 2px; }
   .mb-backup-note { margin: 4px 0 0; font-size: 12px; line-height: 1.6; color: #AB5870; text-align: right; }
   .mb-backup-note[hidden] { display: none; }
+
+  /* ---------- 12/19 星图视图：列表之外的第二种看法，列表本身一行没改 ---------- */
+  /* 视图切换：Uiverse 日/月星空开关（全部 vs-* 作用域，避免污染星图 .star/.stars） */
+  /* From Uiverse.io by RiccardoRapelli - https://uiverse.io/RiccardoRapelli/jolly-chicken-91
+  MIT License, Copyright (c) RiccardoRapelli (Riccardo Rapelli) */
+  .vs-switch {
+    position: relative;
+    display: inline-block;
+    width: 60px;
+    height: 34px;
+    flex: none;
+    vertical-align: middle;
+  }
+  .vs-switch #vs-input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+  }
+  .vs-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #2196f3;
+    -webkit-transition: 0.4s;
+    transition: 0.4s;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .vs-sun-moon {
+    position: absolute;
+    content: "";
+    height: 26px;
+    width: 26px;
+    left: 4px;
+    bottom: 4px;
+    background-color: yellow;
+    -webkit-transition: 0.4s;
+    transition: 0.4s;
+  }
+  #vs-input:checked + .vs-slider { background-color: black; }
+  #vs-input:focus + .vs-slider { box-shadow: 0 0 1px #2196f3; }
+  #vs-input:focus-visible + .vs-slider { box-shadow: 0 0 0 3px rgba(158, 33, 72, .55); }
+  #vs-input:checked + .vs-slider .vs-sun-moon {
+    -webkit-transform: translateX(26px);
+    -ms-transform: translateX(26px);
+    transform: translateX(26px);
+    background-color: white;
+    -webkit-animation: vs-rotate-center 0.6s ease-in-out both;
+    animation: vs-rotate-center 0.6s ease-in-out both;
+  }
+  .vs-moon-dot { opacity: 0; transition: 0.4s; fill: gray; }
+  #vs-input:checked + .vs-slider .vs-sun-moon .vs-moon-dot { opacity: 1; }
+  .vs-slider.vs-round { border-radius: 34px; }
+  .vs-slider.vs-round .vs-sun-moon { border-radius: 50%; }
+  #vs-moon-dot-1 { left: 10px; top: 3px; position: absolute; width: 6px; height: 6px; z-index: 4; }
+  #vs-moon-dot-2 { left: 2px; top: 10px; position: absolute; width: 10px; height: 10px; z-index: 4; }
+  #vs-moon-dot-3 { left: 16px; top: 18px; position: absolute; width: 3px; height: 3px; z-index: 4; }
+  #vs-light-ray-1 { left: -8px; top: -8px; position: absolute; width: 43px; height: 43px; z-index: -1; fill: white; opacity: 10%; }
+  #vs-light-ray-2 { left: -50%; top: -50%; position: absolute; width: 55px; height: 55px; z-index: -1; fill: white; opacity: 10%; }
+  #vs-light-ray-3 { left: -18px; top: -18px; position: absolute; width: 60px; height: 60px; z-index: -1; fill: white; opacity: 10%; }
+  .vs-cloud-light {
+    position: absolute; fill: #eee; animation-name: vs-cloud-move;
+    animation-duration: 6s; animation-iteration-count: infinite;
+  }
+  .vs-cloud-dark {
+    position: absolute; fill: #ccc; animation-name: vs-cloud-move;
+    animation-duration: 6s; animation-iteration-count: infinite; animation-delay: 1s;
+  }
+  #vs-cloud-1 { left: 30px; top: 15px; width: 40px; }
+  #vs-cloud-2 { left: 44px; top: 10px; width: 20px; }
+  #vs-cloud-3 { left: 18px; top: 24px; width: 30px; }
+  #vs-cloud-4 { left: 36px; top: 18px; width: 40px; }
+  #vs-cloud-5 { left: 48px; top: 14px; width: 20px; }
+  #vs-cloud-6 { left: 22px; top: 26px; width: 30px; }
+  @keyframes vs-cloud-move {
+    0% { transform: translateX(0px); }
+    40% { transform: translateX(4px); }
+    80% { transform: translateX(-4px); }
+    100% { transform: translateX(0px); }
+  }
+  @keyframes vs-rotate-center {
+    0% { transform: translateX(0) rotate(0deg); }
+    100% { transform: translateX(26px) rotate(360deg); }
+  }
+  .vs-stars { transform: translateY(-32px); opacity: 0; transition: 0.4s; }
+  .vs-star {
+    fill: white; position: absolute;
+    -webkit-transition: 0.4s; transition: 0.4s;
+    animation-name: vs-star-twinkle; animation-duration: 2s; animation-iteration-count: infinite;
+  }
+  #vs-input:checked + .vs-slider .vs-stars {
+    -webkit-transform: translateY(0);
+    -ms-transform: translateY(0);
+    transform: translateY(0);
+    opacity: 1;
+  }
+  #vs-star-1 { width: 20px; top: 2px; left: 3px; animation-delay: 0.3s; }
+  #vs-star-2 { width: 6px; top: 16px; left: 3px; }
+  #vs-star-3 { width: 12px; top: 20px; left: 10px; animation-delay: 0.6s; }
+  #vs-star-4 { width: 18px; top: 0px; left: 18px; animation-delay: 1.3s; }
+  @keyframes vs-star-twinkle {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.2); }
+    80% { transform: scale(0.8); }
+    100% { transform: scale(1); }
+  }
+
+  /* 横向溢出治理：100vw 全宽星空不再撑出底部横向滚动条 */
+  html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; }
+  body.page-mailbox { box-sizing: border-box; }
+  .star-map {
+    position: relative; box-sizing: border-box;
+    width: 100vw; max-width: 100vw;
+    /* 向上提到视图按钮位置，让暮色层从按钮一带开始过渡 */
+    margin: -54px calc(50% - 50vw) 0;
+  }
+  .star-map[hidden] { display: none; }
+  /* 星图视图下提示语收进星空文案，页头下方不再占一行 */
+  #mailbox-main.is-star-view .mb-tip { display: none; }
+  #mailbox-main.is-star-view .mb-head,
+  #mailbox-main.is-star-view .mb-viewbar { position: relative; z-index: 12; }
+  /* 星空容器：全宽无缝衔接，去掉顶部圆角/边框/硬阴影 */
+  .sky {
+    position: relative; overflow: hidden; box-sizing: border-box;
+    height: max(560px, calc(100dvh - 112px)); min-height: 78vh;
+    border: 0; border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  /* 星图视图：整页换成粉→紫→夜空的星空渐变，不再露出原粉色城市背景 */
+  body.page-mailbox.is-star-view {
+    background-color: #0B0B1F;
+    background-image:
+      radial-gradient(ellipse 46% 280px at 18% 150px, rgba(255,170,210,.42), transparent 72%),
+      radial-gradient(ellipse 52% 320px at 80% 250px, rgba(175,125,255,.30), transparent 74%),
+      linear-gradient(180deg,
+        #FFE3EF 0px,
+        #FFD2E5 55px,
+        #F0AEDC 110px,
+        #C28CD8 165px,
+        #7E5CB8 220px,
+        #3A2F6E 290px,
+        #15122F 360px,
+        #0B0B1F 430px);
+    background-repeat: no-repeat;
+    background-position: center top;
+    background-size: 100% 520px, 100% 520px, 100% 480px;
+    background-attachment: fixed;
+  }
+  /* 入夜暮色层已由整页星空渐变接替，不再叠加独立暮色带 */
+  .sky::before { display: none; }
+  .sky-cap {
+    position: absolute; z-index: 8; top: 78px; left: 26px; right: 26px;
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin: 0; font-size: 12px; line-height: 1.6; color: #E9D5FF;
+    pointer-events: none;
+    text-shadow: 0 1px 3px rgba(9,6,22,.9), 0 0 12px rgba(9,6,22,.75);
+  }
+  #sky-count { color: #C9B8DB; }
+  .sky-cap-lines { display: flex; flex-direction: column; gap: 2px; }
+  .sky-tip { color: #C9B8DB; }
+  /* 视图切换条：固定在页头下方，列表/星图共用同一位置，切换时不移动 */
+  .mb-viewbar {
+    display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+    margin: 18px 0 14px;
+  }
+  .mb-view-label { font-size: 12px; line-height: 1; color: #9A7A93; transition: color .25s; }
+  .mb-viewbar:has(#vs-input:not(:checked)) .mb-view-label:first-child,
+  .mb-viewbar:has(#vs-input:checked) .mb-view-label:last-child { color: #4A2244; font-weight: 500; }
+
+  /* 全屏视口保留原三维轨道手势；背景星尘不随轨道拖动。 */
+  .sky-viewport {
+    position: absolute; inset: 0; width: 100%; height: 100%; min-height: 78vh; z-index: 2;
+    overflow: hidden; isolation: isolate; border-radius: 0;
+    touch-action: none; cursor: grab;
+    background:
+      radial-gradient(ellipse 46% 34% at 16% 26%, rgba(255,120,180,.20), transparent 62%),
+      radial-gradient(ellipse 42% 30% at 80% 18%, rgba(150,110,255,.22), transparent 64%),
+      radial-gradient(ellipse 50% 36% at 72% 78%, rgba(178,120,255,.18), transparent 66%),
+      radial-gradient(ellipse 38% 30% at 24% 84%, rgba(255,140,190,.12), transparent 64%),
+      radial-gradient(circle at 50% 46%, rgba(60,44,110,.32), transparent 72%),
+      linear-gradient(155deg, #0B0B1F 0%, #181535 50%, #2A2148 100%);
+    box-shadow: inset 0 0 160px rgba(3,3,16,.72), inset 0 0 42px rgba(3,3,18,.46);
+    /* 顶部 196px 羽化：夜空从透明渐入整页星空渐变，消除接缝 */
+    -webkit-mask-image: linear-gradient(180deg, transparent 0px, rgba(0,0,0,.16) 48px, rgba(0,0,0,.52) 108px, rgba(0,0,0,.86) 160px, #000 196px);
+    mask-image: linear-gradient(180deg, transparent 0px, rgba(0,0,0,.16) 48px, rgba(0,0,0,.52) 108px, rgba(0,0,0,.86) 160px, #000 196px);
+  }
+  .sky-viewport::before, .sky-viewport::after {
+    content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  }
+  /* 颗粒噪点 + 暗角：内联 SVG feTurbulence，无外部图片 */
+  .sky-viewport::before {
+    background-image:
+      radial-gradient(ellipse at 50% 48%, transparent 44%, rgba(4,4,16,.52) 100%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
+    background-size: 100% 100%, 180px 180px;
+    opacity: .42;
+    mix-blend-mode: overlay;
+  }
+  /* 稀疏不规则星尘：位置、大小、色相刻意错落，不是等距阵列 */
+  .sky-viewport::after {
+    background:
+      radial-gradient(circle at 5.5% 19%, rgba(255,255,255,.72) 0 .8px, transparent 1.9px),
+      radial-gradient(circle at 12% 72%, rgba(255,209,227,.62) 0 1.1px, transparent 2.4px),
+      radial-gradient(circle at 23% 43%, rgba(228,204,255,.58) 0 .7px, transparent 1.7px),
+      radial-gradient(circle at 31% 8%, rgba(255,255,255,.60) 0 .6px, transparent 1.5px),
+      radial-gradient(circle at 37% 64%, rgba(255,209,227,.55) 0 1px, transparent 2.2px),
+      radial-gradient(circle at 46% 24%, rgba(228,204,255,.68) 0 .85px, transparent 2px),
+      radial-gradient(circle at 54% 86%, rgba(255,255,255,.52) 0 .7px, transparent 1.6px),
+      radial-gradient(circle at 62% 13%, rgba(255,209,227,.66) 0 1.05px, transparent 2.3px),
+      radial-gradient(circle at 69% 49%, rgba(228,204,255,.60) 0 .65px, transparent 1.5px),
+      radial-gradient(circle at 78% 30%, rgba(255,255,255,.70) 0 .9px, transparent 2.1px),
+      radial-gradient(circle at 84% 79%, rgba(255,209,227,.58) 0 1.1px, transparent 2.4px),
+      radial-gradient(circle at 91% 11%, rgba(228,204,255,.64) 0 .75px, transparent 1.8px),
+      radial-gradient(circle at 96% 57%, rgba(255,255,255,.56) 0 .65px, transparent 1.5px),
+      radial-gradient(circle at 66% 71%, rgba(255,255,255,.48) 0 1px, transparent 2.1px);
+    opacity: .68;
+    animation: sky-dust-twinkle 7.6s ease-in-out infinite;
+  }
+  @keyframes sky-dust-twinkle { 0%,100% { opacity: .34; } 50% { opacity: .72; } }
+  .sky-track {
+    position: absolute; inset: 0; z-index: 1; transform-origin: 0 0;
+    will-change: transform;
+  }
+  .sky-viewport.is-dragging { cursor: grabbing; user-select: none; }
+  .sky-viewport.is-dragging .star { cursor: grabbing; }
+  .sky-content, .sky-nodes, .sky-links { position: absolute; inset: 0; }
+  .sky-links { z-index: 0; pointer-events: none; }
+  .sky-nodes { z-index: 2; }
+  .sky-link {
+    position: absolute; display: block; height: 1px; pointer-events: none;
+    transform-origin: 0 50%; opacity: .34;
+    background: linear-gradient(90deg, rgba(168,85,247,.06), rgba(255,107,169,.38), rgba(168,85,247,.06));
+  }
+  .sky-link.is-same-day { opacity: .46; }
+
+  .sky-axis {
+    position: absolute; left: 48px; right: 48px; bottom: 64px; z-index: 1; height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(190,161,211,.24) 12%, rgba(190,161,211,.24) 88%, transparent);
+  }
+  .sky-axis span {
+    position: absolute; top: 9px; font-size: 11px; line-height: 1.6;
+    color: #BDAACE; white-space: nowrap; text-shadow: 0 1px 8px #070614;
+  }
+  .sky-axis .ax-from { left: 0; }
+  .sky-axis .ax-to { right: 0; }
+  .sky-today {
+    position: absolute; top: 152px; bottom: 64px; width: 1px; pointer-events: none;
+    background: linear-gradient(transparent, rgba(255,107,169,.38) 18%, rgba(168,85,247,.24) 82%, transparent);
+  }
+  .sky-today b {
+    position: absolute; top: -12px; left: 7px; font-size: 11px; font-weight: 400;
+    color: #FFD1E3; white-space: nowrap;
+  }
+
+  /* 星节点：单枚细长内凹四角星芒 SVG（fill: currentColor），无圆核、无描边、无轨道环 */
+  .star {
+    --star-color: #FFB6D1; --star-rgb: 255,130,185; --star-text: #FFE4F0;
+    position: absolute; z-index: 3; transform: translate(-50%, -22px);
+    display: flex; flex-direction: column; align-items: center;
+    width: 96px; padding: 0; border: 0; border-radius: 10px;
+    background: transparent; cursor: grab; color: var(--star-color);
+    font-family: inherit; -webkit-tap-highlight-color: transparent;
+  }
+  .star.is-in { --star-color: #D8B4FE; --star-rgb: 168,110,255; --star-text: #EDE0FF; }
+  .st-orb { position: relative; display: block; flex: 0 0 40px; width: 40px; height: 40px; isolation: isolate; }
+  /* 星体周围发散的柔光：径向光晕 + 十字光刺，随星色变化 */
+  .st-orb::before, .st-orb::after {
+    content: ""; position: absolute; left: 50%; top: 50%; z-index: 0; pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+  .st-orb::before {
+    width: 92px; height: 92px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(var(--star-rgb), .58) 0%, rgba(var(--star-rgb), .30) 20%, rgba(var(--star-rgb), .11) 44%, transparent 70%);
+    opacity: .9;
+  }
+  .st-orb::after {
+    width: 86px; height: 86px;
+    background:
+      linear-gradient(90deg, transparent 0%, rgba(var(--star-rgb), .0) 18%, rgba(var(--star-rgb), .42) 47%, rgba(255,255,255,.5) 50%, rgba(var(--star-rgb), .42) 53%, transparent 82%),
+      linear-gradient(0deg, transparent 0%, rgba(var(--star-rgb), .0) 18%, rgba(var(--star-rgb), .42) 47%, rgba(255,255,255,.5) 50%, rgba(var(--star-rgb), .42) 53%, transparent 82%);
+    -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0,0,0,.55) 32%, transparent 70%);
+    mask-image: radial-gradient(circle, #000 0%, rgba(0,0,0,.55) 32%, transparent 70%);
+    filter: blur(1.4px);
+    opacity: .8;
+  }
+  .st-core {
+    position: absolute; inset: 0; z-index: 1; display: grid; place-items: center;
+    transition: transform 180ms ease;
+  }
+  .st-shape {
+    display: block; width: 22px; height: 22px; overflow: visible;
+    fill: currentColor; color: inherit;
+    filter: drop-shadow(0 0 6px rgba(var(--star-rgb), .9)) drop-shadow(0 0 16px rgba(var(--star-rgb), .55));
+  }
+  /* 暗星：保留清晰粉/紫本色，整体 .72，光晕更弱 */
+  .star.is-lock .st-core { opacity: .72; }
+  .star.is-lock .st-shape { filter: drop-shadow(0 0 4px rgba(var(--star-rgb), .55)) drop-shadow(0 0 10px rgba(var(--star-rgb), .28)); }
+  .star.is-lock .st-orb::before { opacity: .48; transform: translate(-50%, -50%) scale(.78); }
+  .star.is-lock .st-orb::after { opacity: .38; transform: translate(-50%, -50%) scale(.76); }
+  /* 亮星：28px，光晕更亮，轻微 scale 呼吸 + 光晕呼吸 */
+  .star.is-due .st-shape { width: 28px; height: 28px; }
+  .star.is-due .st-core { animation: star-breathe 5.2s ease-in-out infinite; }
+  .star.is-due .st-orb::before { animation: star-halo 5.2s ease-in-out infinite; }
+  .star.is-due .st-orb::after { animation: star-ray 5.2s ease-in-out infinite; }
+  .star:hover .st-core { transform: scale(1.08); }
+  @keyframes star-breathe { 0%,100% { transform: scale(.94); } 50% { transform: scale(1.06); } }
+  @keyframes star-halo { 0%,100% { opacity: .62; transform: translate(-50%, -50%) scale(.86); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.10); } }
+  @keyframes star-ray { 0%,100% { opacity: .48; transform: translate(-50%, -50%) scale(.86); } 50% { opacity: .9; transform: translate(-50%, -50%) scale(1.12); } }
+  /* 标签：纯文字，无底框，两行，轻暗影保证可读 */
+  .st-name, .st-status {
+    box-sizing: border-box; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+    font-size: 12px; font-weight: 400; letter-spacing: normal; line-height: 1.4; text-align: center;
+    color: var(--star-text);
+    text-shadow: 0 1px 3px rgba(5,3,15,.9), 0 0 8px rgba(5,3,15,.7);
+  }
+  .st-name { margin-top: 3px; }
+  .st-status { margin-top: 2px; opacity: .9; }
+  .star:focus-visible { outline: 2px solid var(--star-color); outline-offset: 4px; }
+
+  .sky-legend {
+    position: absolute; z-index: 8; left: 26px; right: 26px; bottom: 18px;
+    display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0;
+    font-size: 12px; line-height: 1.6; color: #D8C7E5; pointer-events: none;
+    text-shadow: 0 1px 8px #070614;
+  }
+  .sky-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; }
+  .sky-legend .lg-sent { background: #FF6BA9; box-shadow: 0 0 9px rgba(255,107,169,.72); }
+  .sky-legend .lg-in { background: #A855F7; box-shadow: 0 0 9px rgba(168,85,247,.72); }
+  .sky-legend-note { color: #B9A5C9; }
+
+  @media (max-width: 520px) {
+    .star-map { margin-top: -48px; }
+    .sky { height: max(560px, calc(100dvh - 96px)); border-radius: 0; }
+    .sky-cap { top: 74px; left: 16px; right: 16px; }
+    .mb-viewbar { margin: 14px 0 10px; }
+    .sky-legend { left: 16px; right: 16px; bottom: 14px; gap: 6px 12px; font-size: 11px; }
+    .sky-axis { bottom: 88px; }
+    .star { width: 84px; }
+    .st-name, .st-status { max-width: 84px; font-size: 12px; }
+    .sky-axis span { font-size: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sky-viewport::after, .star.is-due .st-core, .star.is-due .st-orb::before, .star.is-due .st-orb::after { animation: none; }
+    .star.is-due .st-core { transform: none; }
+    .star.is-due .st-orb::before { opacity: .86; transform: translate(-50%, -50%) scale(1); }
+    .star.is-due .st-orb::after { opacity: .78; transform: translate(-50%, -50%) scale(1); }
+    .st-core { transition: none; }
+  }
 </style>
 </head>
 <body class="page-mailbox">
@@ -152,11 +521,73 @@
     <div class="mb-head-right">
       <span class="mb-count" id="mail-count">共 0 封</span>
       <div class="mb-tools">
-        <button class="mb-tool-btn" type="button" id="backup-export">导出备份</button>
         <button class="mb-tool-btn" type="button" id="backup-import">导入备份</button>
         <input type="file" id="backup-file" accept=".json,application/json" hidden>
       </div>
     </div>
+  </div>
+
+
+  <div class="mb-viewbar">
+    <span class="mb-view-label">列表</span>
+    <label class="vs-switch" aria-label="切换列表与星图">
+      <input id="vs-input" type="checkbox" aria-label="切换列表与星图">
+      <div class="vs-slider vs-round">
+        <div class="vs-sun-moon">
+          <svg id="vs-moon-dot-1" class="vs-moon-dot" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="50"></circle>
+          </svg>
+          <svg id="vs-moon-dot-2" class="vs-moon-dot" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="50"></circle>
+          </svg>
+          <svg id="vs-moon-dot-3" class="vs-moon-dot" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="50"></circle>
+          </svg>
+          <svg id="vs-light-ray-1" class="vs-light-ray" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="50"></circle>
+          </svg>
+          <svg id="vs-light-ray-2" class="vs-light-ray" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="50"></circle>
+          </svg>
+          <svg id="vs-light-ray-3" class="vs-light-ray" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="50"></circle>
+          </svg>
+          <svg id="vs-cloud-1" class="vs-cloud-dark" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="50"></circle>
+          </svg>
+          <svg id="vs-cloud-2" class="vs-cloud-dark" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="50"></circle>
+          </svg>
+          <svg id="vs-cloud-3" class="vs-cloud-dark" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="50"></circle>
+          </svg>
+          <svg id="vs-cloud-4" class="vs-cloud-light" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="50"></circle>
+          </svg>
+          <svg id="vs-cloud-5" class="vs-cloud-light" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="50"></circle>
+          </svg>
+          <svg id="vs-cloud-6" class="vs-cloud-light" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="50"></circle>
+          </svg>
+        </div>
+        <div class="vs-stars" aria-hidden="true">
+          <svg id="vs-star-1" class="vs-star" viewBox="0 0 20 20">
+            <path d="M 0 10 C 10 10,10 10 ,0 10 C 10 10 , 10 10 , 10 20 C 10 10 , 10 10 , 20 10 C 10 10 , 10 10 , 10 0 C 10 10,10 10 ,0 10 Z"></path>
+          </svg>
+          <svg id="vs-star-2" class="vs-star" viewBox="0 0 20 20">
+            <path d="M 0 10 C 10 10,10 10 ,0 10 C 10 10 , 10 10 , 10 20 C 10 10 , 10 10 , 20 10 C 10 10 , 10 10 , 10 0 C 10 10,10 10 ,0 10 Z"></path>
+          </svg>
+          <svg id="vs-star-3" class="vs-star" viewBox="0 0 20 20">
+            <path d="M 0 10 C 10 10,10 10 ,0 10 C 10 10 , 10 10 , 10 20 C 10 10 , 10 10 , 20 10 C 10 10 , 10 10 , 10 0 C 10 10,10 10 ,0 10 Z"></path>
+          </svg>
+          <svg id="vs-star-4" class="vs-star" viewBox="0 0 20 20">
+            <path d="M 0 10 C 10 10,10 10 ,0 10 C 10 10 , 10 10 , 10 20 C 10 10 , 10 10 , 20 10 C 10 10 , 10 10 , 10 0 C 10 10,10 10 ,0 10 Z"></path>
+          </svg>
+        </div>
+      </div>
+    </label>
+    <span class="mb-view-label">星图</span>
   </div>
 
   <p class="mb-backup-note" id="backup-note" role="status" hidden></p>
@@ -172,6 +603,35 @@
   </div>
 
   <div id="letter-list"></div>
+
+  <!-- 星图：和列表并列，靠上面的「列表 / 星图」切换；每颗星点开走和卡片同一个拆信层 -->
+  <div id="star-map" class="star-map" hidden>
+    <div class="sky" id="sky">
+      <p class="sky-cap">
+        <span class="sky-cap-lines">
+          <span>每一颗星，都是你给未来留下的一个坐标。</span>
+          <span class="sky-tip">点任意一颗星，就会浮出信封</span>
+        </span>
+        <span id="sky-count"></span>
+      </p>
+      <div class="sky-field sky-viewport" id="sky-field" role="group" aria-label="星图，细线表示开封时间相邻">
+        <div class="sky-track" id="sky-track">
+          <div class="sky-content" id="sky-content">
+            <div class="sky-links" id="sky-links" aria-hidden="true"></div>
+            <div class="sky-axis" id="sky-axis"></div>
+            <div class="sky-nodes" id="sky-stars"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="sky-legend">
+      <span><i class="lg-sent"></i>粉星 · 寄给未来</span>
+      <span><i class="lg-in"></i>紫星 · 收到的</span>
+      <span>亮起 = 可以拆</span>
+      <span>暗着 = 还在等</span>
+      <span class="sky-legend-note">细线 · 仅表示时间相邻</span>
+    </p>
+  </div>
 </main>
 
 <!-- 拆信层：点任意卡片浮出信封（封着 / 提前拆确认 / 回收确认 / 信纸拆开） -->
@@ -265,6 +725,11 @@
 
     <button class="env-recycle" type="button" id="env-recycle">回收这封信</button>
 
+    <!-- 12/19：单封备份——封着和拆开都能点，盲封未到期也能导出去留底 -->
+    <div class="env-save-row" id="env-save-row">
+      <button class="env-share-btn" type="button" id="env-export-btn">导出这封</button>
+    </div>
+
     <!-- 方案A：拆开后才能分享（放在 stage 层，避开信纸卡的 transform 包含块） -->
     <div class="env-share-row" id="env-share-row">
       <button class="env-share-btn" type="button" id="env-share-btn">分享这封信</button>
@@ -314,14 +779,12 @@
   var countEl = document.getElementById("mail-count");
   var mbTip = document.getElementById("mb-tip");
 
-  /* ---------- 卡片底色：整摞从浅到深的粉 ----------
-     色值严格取自粉 9 档色卡，只用其中最浅的 4 档：
-     #FEF0F4 起，到 #EFA0B8 停。
-     再往下（#E97FA5 及更深）12px 的粉字压上去读不出来。
-     用插值而不是写死档位，不管几封都能均匀铺开。
-     ★ 删掉一封信之后会重跑一遍（renderList），剩下重新从浅排到深。 */
+  /* ---------- 卡片底色 ----------
+     12/18：寄出卡统一成一个纯色，不再按先后从浅刷到深（去掉整摞的深浅渐变）。
+     收信卡（is-in，紫色系）保留原来的按序刷色，本次一律不动。 */
   var CARD_LIGHT = [254, 240, 244];   /* #FEF0F4 */
   var CARD_DEEP  = [239, 160, 184];   /* #EFA0B8 */
+  var CARD_SOLID = "#FCEBF0";         /* 寄出卡统一纯色 */
 
   function mixColor(from, to, t) {
     var r = Math.round(from[0] + (to[0] - from[0]) * t);
@@ -330,14 +793,18 @@
     return "rgb(" + r + "," + g + "," + b + ")";
   }
 
-  /* 按卡片在列表里的先后刷色：第 1 张最浅，最后一张最深 */
+  /* 寄出卡统一纯色；收信卡（紫）仍按原全局顺序从浅到深，口径一字未改 */
   function paintCardColors() {
     var cards = listEl.querySelectorAll(".letter");
     var total = cards.length;
     for (var i = 0; i < total; i++) {
-      /* 只有一封时给个浅粉中间调，不然像一张白纸贴在粉墙上 */
-      var t = total < 2 ? 0.45 : i / (total - 1);
-      cards[i].style.setProperty("--card-bg", mixColor(CARD_LIGHT, CARD_DEEP, t));
+      if (cards[i].classList.contains("is-in")) {
+        /* 收信卡：原来的 t 算法原样保留 */
+        var t = total < 2 ? 0.45 : i / (total - 1);
+        cards[i].style.setProperty("--card-bg", mixColor(CARD_LIGHT, CARD_DEEP, t));
+      } else {
+        cards[i].style.setProperty("--card-bg", CARD_SOLID);
+      }
     }
   }
 
@@ -754,6 +1221,495 @@
     return card;
   }
 
+  /* ---------- 12/19 星图：柔和夜空 + 稳定的二维时间星座 ----------
+     X 仍按 openAt 排序；Y 只由 id / openAt 决定，同日形成小簇，不用随机数。
+     细线只连接时间排序后的相邻信，不表示额外业务关系。 */
+  var starMapEl = document.getElementById("star-map");
+  var skyFieldEl = document.getElementById("sky-field");
+  var skyTrackEl = document.getElementById("sky-track");
+  var skyStarsEl = document.getElementById("sky-stars");
+  var skyLinksEl = document.getElementById("sky-links");
+  var skyAxisEl = document.getElementById("sky-axis");
+  var skyCountEl = document.getElementById("sky-count");
+  var viewToggleEl = document.getElementById("vs-input");
+  var currentView = "list";
+  var starLayoutItems = [];
+  var starTodayMark = null;
+  var starView = { tx: 0, ty: 0, zoom: 1 };
+  var starViewInitialized = false;
+  var starManualPositions = Object.create(null);
+  var starPointers = Object.create(null);
+  var starGesture = { mode: "idle" };
+  var starClickSuppressed = false;
+
+  function toTime(ymd) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || "");
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : NaN;
+  }
+
+  /* FNV-1a：同一批信每次渲染得到完全相同的 0–1 数值。 */
+  function starUnit(value) {
+    var text = String(value || ""), hash = 2166136261;
+    for (var i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0) / 4294967295;
+  }
+
+  function clampStar(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function axisLabel(ymd) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || "");
+    return m ? (m[1] + "·" + m[2] + "·" + m[3]) : (ymd || "");
+  }
+
+  function renderStarMap() {
+    var items = [], dueCount = 0;
+    getLetters().forEach(function (letter) {
+      var t = toTime(letter.openAt);
+      if (isFinite(t)) {
+        items.push({
+          letter: letter, t: t,
+          key: String(letter.id || (letter.openAt + "|" + (letter.to || ""))) + "|" + letter.openAt
+        });
+      }
+    });
+    starLayoutItems = items;
+    starTodayMark = null;
+    skyStarsEl.innerHTML = "";
+    skyLinksEl.innerHTML = "";
+    skyAxisEl.innerHTML = "";
+    skyCountEl.textContent = "";
+    if (!items.length) {
+      starViewInitialized = false;
+      return;
+    }
+
+    items.sort(function (a, b) {
+      if (a.t !== b.t) { return a.t - b.t; }
+      return a.key < b.key ? -1 : (a.key > b.key ? 1 : 0);
+    });
+
+    var minT = items[0].t, maxT = items[items.length - 1].t, span = maxT - minT;
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var todayT = today.getTime();
+
+    items.forEach(function (item) {
+      var letter = item.letter, info = dayInfo(letter);
+      var isIn = letter.direction === "received";
+      if (!info.isLocked) { dueCount++; }
+
+      var star = document.createElement("button");
+      star.type = "button";
+      star.className = "star " + (info.isLocked ? "is-lock" : "is-due") + (isIn ? " is-in" : "");
+      var toName = letter.to || "未来的自己";
+      star.setAttribute("aria-label",
+        (isIn ? "收到的信" : "寄给未来") + "，" + toName + "，" + letter.openAt + " 开封，"
+        + (info.isLocked ? ("还有 " + info.daysLeft + " 天" + (letter.blind ? "，盲封" : "")) : "可以拆了"));
+
+      var orb = document.createElement("span");
+      orb.className = "st-orb";
+      orb.setAttribute("aria-hidden", "true");
+      var core = document.createElement("span");
+      core.className = "st-core";
+      core.innerHTML = '<svg class="st-shape" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+        '<path d="M12 0.8 C12.25 8.1 15.9 11.75 23.2 12 C15.9 12.25 12.25 15.9 12 23.2 C11.75 15.9 8.1 12.25 0.8 12 C8.1 11.75 11.75 8.1 12 0.8 Z"/></svg>';
+      orb.appendChild(core);
+      star.appendChild(orb);
+
+      var nameEl = document.createElement("span");
+      nameEl.className = "st-name";
+      nameEl.textContent = toName;
+      star.appendChild(nameEl);
+      var statusEl = document.createElement("span");
+      statusEl.className = "st-status";
+      statusEl.textContent = info.isLocked
+        ? (letter.blind ? ("盲封 · " + info.daysLeft + " 天") : ("还有 " + info.daysLeft + " 天"))
+        : "可以拆了";
+      star.appendChild(statusEl);
+
+      star.addEventListener("click", function (event) {
+        if (starClickSuppressed) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        openEnvelope(letter, star, info);
+      });
+      item.node = star;
+      skyStarsEl.appendChild(star);
+    });
+
+    var fromEl = document.createElement("span");
+    fromEl.className = "ax-from";
+    fromEl.textContent = axisLabel(items[0].letter.openAt);
+    var toEl = document.createElement("span");
+    toEl.className = "ax-to";
+    toEl.textContent = axisLabel(items[items.length - 1].letter.openAt);
+    skyAxisEl.appendChild(fromEl);
+    skyAxisEl.appendChild(toEl);
+
+    if (span > 0 && todayT >= minT && todayT <= maxT) {
+      starTodayMark = document.createElement("div");
+      starTodayMark.className = "sky-today";
+      var markLabel = document.createElement("b");
+      markLabel.textContent = "今天";
+      starTodayMark.appendChild(markLabel);
+      skyStarsEl.appendChild(starTodayMark);
+    }
+
+    skyCountEl.textContent = items.length + " 颗星 · " + (items.length - dueCount) + " 颗还在等";
+  }
+
+  function layoutStarMap() {
+    skyLinksEl.innerHTML = "";
+    if (!starLayoutItems.length || starMapEl.hidden) { return; }
+    var width = skyFieldEl.clientWidth, height = skyFieldEl.clientHeight;
+    if (!width || !height) { return; }
+
+    var items = starLayoutItems;
+    var minT = items[0].t, maxT = items[items.length - 1].t, span = maxT - minT;
+    var padX = Math.max(52, Math.min(72, width * .10));
+    var minY = width <= 520 ? 188 : 196;
+    var maxY = Math.max(minY, height - (width <= 520 ? 178 : 160));
+    var usableW = Math.max(1, width - padX * 2), usableH = Math.max(1, maxY - minY);
+    var groups = [], byTime = Object.create(null);
+
+    function xOf(t) { return span > 0 ? padX + ((t - minT) / span) * usableW : width / 2; }
+
+    items.forEach(function (item) {
+      var group = byTime[item.t];
+      if (!group) {
+        var seed = starUnit(item.letter.openAt);
+        group = { t: item.t, key: item.letter.openAt, items: [], x: xOf(item.t), y: minY + seed * usableH };
+        byTime[item.t] = group;
+        groups.push(group);
+      }
+      group.items.push(item);
+    });
+
+    /* 只轻推过于接近的日期簇；顺序、方向和结果都由 openAt 固定。 */
+    for (var pass = 0; pass < 3; pass++) {
+      for (var i = 1; i < groups.length; i++) {
+        for (var j = 0; j < i; j++) {
+          var a = groups[i], b = groups[j];
+          if (Math.abs(a.x - b.x) < 88 && Math.abs(a.y - b.y) < 74) {
+            var direction = starUnit(a.key + "|side") < .5 ? -1 : 1;
+            var moved = clampStar(b.y + direction * 78, minY, maxY);
+            if (Math.abs(moved - b.y) < 20) {
+              moved = clampStar(b.y - direction * 78, minY, maxY);
+            }
+            a.y = moved;
+          }
+        }
+      }
+    }
+
+    groups.forEach(function (group) {
+      var seed = starUnit(group.key), count = group.items.length;
+      group.items.forEach(function (item, index) {
+        var x = group.x, y = group.y;
+        if (count === 1) {
+          y += (starUnit(item.key + "|y") - .5) * Math.min(28, usableH * .12);
+        } else {
+          var angle = seed * Math.PI * 2 + index * 2.399963229728653;
+          var radius = count === 2 ? 38 : 30 + Math.sqrt(index) * 18;
+          x += Math.cos(angle) * radius * 1.18;
+          y += Math.sin(angle) * radius * Math.min(1, usableH / 240);
+        }
+        item.x = clampStar(x, padX, width - padX);
+        item.y = clampStar(y, minY, maxY);
+        var manual = starManualPositions[item.key];
+        item.manual = !!manual;
+        if (manual) {
+          item.x = clampStar(manual.x * width, padX, width - padX);
+          item.y = clampStar(manual.y * height, minY, maxY);
+        }
+      });
+    });
+
+    /* 在原坐标附近选无重叠候选点；X 始终是时间锚点附近的确定偏移。 */
+    var gapX = width <= 520 ? 92 : 104, gapY = 98;
+    items.forEach(function (current, index) {
+      if (current.manual) {
+        current.node.style.left = current.x + "px";
+        current.node.style.top = current.y + "px";
+        return;
+      }
+      var baseX = current.x, baseY = current.y;
+      var sameDayCluster = byTime[current.t].items.length > 1;
+      var bestX = baseX, bestY = baseY, bestScore = Infinity;
+      for (var step = 0; step <= 40; step++) {
+        var candidateX = baseX, candidateY = baseY;
+        if (step > 0) {
+          var ring = Math.ceil(step / 8), slot = (step - 1) % 8;
+          var angle = starUnit(current.key + "|angle") * Math.PI * 2 + slot * Math.PI / 4;
+          candidateX += Math.cos(angle) * ring * gapX * (sameDayCluster ? 1 : .55);
+          candidateY += Math.sin(angle) * ring * gapY;
+        }
+        candidateX = clampStar(candidateX, padX, width - padX);
+        candidateY = clampStar(candidateY, minY, maxY);
+        var collisions = 0, overlapArea = 0;
+        for (var previousIndex = 0; previousIndex < index; previousIndex++) {
+          var previous = items[previousIndex];
+          var overlapX = gapX - Math.abs(candidateX - previous.x);
+          var overlapY = gapY - Math.abs(candidateY - previous.y);
+          if (overlapX > 0 && overlapY > 0) {
+            collisions++;
+            overlapArea += overlapX * overlapY;
+          }
+        }
+        var distance = Math.abs(candidateY - baseY)
+          + Math.abs(candidateX - baseX) * (sameDayCluster ? 1 : 1.8);
+        var score = collisions * 1000000 + overlapArea * 100 + distance;
+        if (score < bestScore) {
+          bestScore = score;
+          bestX = candidateX;
+          bestY = candidateY;
+        }
+        if (collisions === 0) { break; }
+      }
+      current.x = bestX;
+      current.y = bestY;
+      current.node.style.left = bestX + "px";
+      current.node.style.top = bestY + "px";
+    });
+
+    if (starTodayMark) {
+      var today = new Date(); today.setHours(0, 0, 0, 0);
+      starTodayMark.style.left = xOf(today.getTime()) + "px";
+    }
+    skyAxisEl.style.left = padX + "px";
+    skyAxisEl.style.right = padX + "px";
+
+    updateStarLines();
+    if (!starViewInitialized) { initializeStarView(); } else { applyStarTransform(); }
+  }
+
+  function updateStarLines() {
+    var items = starLayoutItems;
+    while (skyLinksEl.children.length > Math.max(0, items.length - 1)) {
+      skyLinksEl.removeChild(skyLinksEl.lastChild);
+    }
+    while (skyLinksEl.children.length < Math.max(0, items.length - 1)) {
+      skyLinksEl.appendChild(document.createElement("span"));
+    }
+    for (var k = 1; k < items.length; k++) {
+      var from = items[k - 1], to = items[k];
+      var dx = to.x - from.x, dy = to.y - from.y;
+      var line = skyLinksEl.children[k - 1];
+      line.className = "sky-link" + (from.t === to.t ? " is-same-day" : "");
+      line.style.left = from.x + "px";
+      line.style.top = from.y + "px";
+      line.style.width = Math.sqrt(dx * dx + dy * dy) + "px";
+      line.style.transform = "rotate(" + Math.atan2(dy, dx) + "rad)";
+    }
+  }
+
+  function clampStarView() {
+    var width = skyFieldEl.clientWidth, height = skyFieldEl.clientHeight;
+    if (!width || !height) { return; }
+    starView.zoom = clampStar(starView.zoom, .6, 2.2);
+    var scaledW = width * starView.zoom, scaledH = height * starView.zoom;
+    var shownX = Math.min(width, scaledW) * .42;
+    var shownY = Math.min(height, scaledH) * .42;
+    starView.tx = clampStar(starView.tx, shownX - scaledW, width - shownX);
+    starView.ty = clampStar(starView.ty, shownY - scaledH, height - shownY);
+  }
+
+  function applyStarTransform() {
+    clampStarView();
+    skyTrackEl.style.transform = "translate3d(" + starView.tx + "px," + starView.ty + "px,0) scale(" + starView.zoom + ")";
+  }
+
+  function initializeStarView() {
+    var width = skyFieldEl.clientWidth, height = skyFieldEl.clientHeight;
+    if (!width || !height || !starLayoutItems.length) { return; }
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var todayT = today.getTime(), target = null;
+    if (starTodayMark) {
+      target = { x: parseFloat(starTodayMark.style.left), y: height / 2 };
+    } else {
+      var nearest = starLayoutItems[0];
+      starLayoutItems.forEach(function (item) {
+        if (Math.abs(item.t - todayT) < Math.abs(nearest.t - todayT)) { nearest = item; }
+      });
+      target = nearest;
+    }
+    starView.tx = width / 2 - target.x * starView.zoom;
+    starView.ty = height / 2 - target.y * starView.zoom;
+    starViewInitialized = true;
+    applyStarTransform();
+  }
+
+  function starLocalPoint(event) {
+    var rect = skyFieldEl.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
+
+  function applyView() {
+    var starOn = currentView === "star";
+    var hasLetters = getLetters().length > 0;
+    if (viewToggleEl.checked !== starOn) { viewToggleEl.checked = starOn; }
+    var starVisible = starOn && hasLetters;
+    var keepFocus = document.activeElement === viewToggleEl;
+    if (keepFocus) { try { viewToggleEl.focus({ preventScroll: true }); } catch (ignore) {} }
+    document.getElementById("mailbox-main").classList.toggle("is-star-view", starVisible);
+    document.body.classList.toggle("is-star-view", starVisible);
+    starMapEl.hidden = !starVisible;
+    listEl.hidden = starOn || !hasLetters;
+    mbTip.textContent = starOn ? "点任意一颗星，就会浮出信封" : "点任意一张卡，就会浮出信封";
+    if (starOn && hasLetters) { layoutStarMap(); }
+  }
+
+  function captureStarPointer(pointerId) {
+    try { skyFieldEl.setPointerCapture(pointerId); } catch (ignore) {}
+  }
+
+  function startStarPinch() {
+    var ids = Object.keys(starPointers);
+    if (ids.length < 2) { return; }
+    var a = starPointers[ids[0]], b = starPointers[ids[1]];
+    var mid = starLocalPoint({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 });
+    starGesture.mode = "pinch";
+    starGesture.startDistance = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+    starGesture.startZoom = starView.zoom;
+    starGesture.worldX = (mid.x - starView.tx) / starView.zoom;
+    starGesture.worldY = (mid.y - starView.ty) / starView.zoom;
+    starClickSuppressed = true;
+    skyFieldEl.classList.add("is-dragging");
+    ids.forEach(captureStarPointer);
+  }
+
+  function updateStarPinch() {
+    var ids = Object.keys(starPointers);
+    if (ids.length < 2) { return; }
+    var a = starPointers[ids[0]], b = starPointers[ids[1]];
+    var mid = starLocalPoint({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 });
+    var distance = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+    starView.zoom = clampStar(starGesture.startZoom * distance / starGesture.startDistance, .6, 2.2);
+    starView.tx = mid.x - starGesture.worldX * starView.zoom;
+    starView.ty = mid.y - starGesture.worldY * starView.zoom;
+    applyStarTransform();
+  }
+
+  skyFieldEl.addEventListener("pointerdown", function (event) {
+    if (event.pointerType === "mouse" && event.button !== 0) { return; }
+    starPointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+    var ids = Object.keys(starPointers);
+    if (ids.length >= 2) {
+      startStarPinch();
+      event.preventDefault();
+      return;
+    }
+    var node = event.target.closest ? event.target.closest(".star") : null;
+    var item = null;
+    starLayoutItems.forEach(function (candidate) {
+      if (candidate.node === node) { item = candidate; }
+    });
+    starGesture = {
+      mode: "pending", id: event.pointerId, item: item,
+      startX: event.clientX, startY: event.clientY
+    };
+  });
+
+  skyFieldEl.addEventListener("pointermove", function (event) {
+    if (!starPointers[event.pointerId]) { return; }
+    starPointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+    if (Object.keys(starPointers).length >= 2) {
+      if (starGesture.mode !== "pinch") { startStarPinch(); } else { updateStarPinch(); }
+      event.preventDefault();
+      return;
+    }
+    if (starGesture.id !== event.pointerId) { return; }
+    var dx = event.clientX - starGesture.startX, dy = event.clientY - starGesture.startY;
+    if (starGesture.mode === "pending") {
+      if (Math.hypot(dx, dy) < 6) { return; }
+      starGesture.mode = starGesture.item ? "node" : "pan";
+      starGesture.startTx = starView.tx;
+      starGesture.startTy = starView.ty;
+      if (starGesture.item) {
+        starGesture.nodeX = starGesture.item.x;
+        starGesture.nodeY = starGesture.item.y;
+      }
+      starClickSuppressed = true;
+      skyFieldEl.classList.add("is-dragging");
+      captureStarPointer(event.pointerId);
+    }
+    if (starGesture.mode === "node" && starGesture.item) {
+      var item = starGesture.item;
+      var width = skyFieldEl.clientWidth, height = skyFieldEl.clientHeight;
+      var padX = Math.max(48, Math.min(72, width * .10));
+      item.x = clampStar(starGesture.nodeX + dx / starView.zoom, padX, width - padX);
+      var minY = width <= 520 ? 188 : 196;
+      var maxY = Math.max(minY, height - (width <= 520 ? 178 : 160));
+      item.y = clampStar(starGesture.nodeY + dy / starView.zoom, minY, maxY);
+      item.manual = true;
+      starManualPositions[item.key] = { x: item.x / width, y: item.y / height };
+      item.node.style.left = item.x + "px";
+      item.node.style.top = item.y + "px";
+      updateStarLines();
+      event.preventDefault();
+    } else if (starGesture.mode === "pan") {
+      starView.tx = starGesture.startTx + dx;
+      starView.ty = starGesture.startTy + dy;
+      applyStarTransform();
+      event.preventDefault();
+    }
+  }, { passive: false });
+
+  function finishStarPointer(event) {
+    if (!starPointers[event.pointerId]) { return; }
+    delete starPointers[event.pointerId];
+    try {
+      if (skyFieldEl.hasPointerCapture(event.pointerId)) { skyFieldEl.releasePointerCapture(event.pointerId); }
+    } catch (ignore) {}
+    if (!Object.keys(starPointers).length) {
+      starGesture = { mode: "idle" };
+      skyFieldEl.classList.remove("is-dragging");
+      if (starClickSuppressed) {
+        requestAnimationFrame(function () { starClickSuppressed = false; });
+      }
+    } else if (starGesture.mode === "pinch") {
+      starGesture.mode = "settling";
+    }
+  }
+
+  skyFieldEl.addEventListener("pointerup", finishStarPointer);
+  skyFieldEl.addEventListener("pointercancel", finishStarPointer);
+  window.addEventListener("blur", function () {
+    starPointers = Object.create(null);
+    starGesture = { mode: "idle" };
+    skyFieldEl.classList.remove("is-dragging");
+    if (starClickSuppressed) {
+      requestAnimationFrame(function () { starClickSuppressed = false; });
+    }
+  });
+
+  skyFieldEl.addEventListener("wheel", function (event) {
+    if (currentView !== "star" || starMapEl.hidden) { return; }
+    event.preventDefault();
+    var point = starLocalPoint(event), oldZoom = starView.zoom;
+    var nextZoom = clampStar(oldZoom * Math.exp(-event.deltaY * .001), .6, 2.2);
+    var worldX = (point.x - starView.tx) / oldZoom;
+    var worldY = (point.y - starView.ty) / oldZoom;
+    starView.zoom = nextZoom;
+    starView.tx = point.x - worldX * nextZoom;
+    starView.ty = point.y - worldY * nextZoom;
+    applyStarTransform();
+  }, { passive: false });
+
+  viewToggleEl.addEventListener("change", function () {
+    currentView = viewToggleEl.checked ? "star" : "list";
+    applyView();
+  });
+  window.addEventListener("resize", function () {
+    if (currentView === "star") { layoutStarMap(); }
+  });
+
   /* 整张列表重画一遍：首封永远是大卡，删信后剩下的重新排 */
   function renderList() {
     var letters = getLetters();
@@ -765,7 +1721,8 @@
     countEl.textContent = "共 " + letters.length + " 封";
     emptyTip.hidden = letters.length > 0;
     mbTip.hidden = letters.length === 0;
-    listEl.hidden = letters.length === 0;
+    renderStarMap();              /* 星图和列表用的是同一批信 */
+    applyView();                  /* 视图切换下，hidden 由这里统一管 */
     listEl.classList.toggle("is-single", letters.length === 1);
     listEl.classList.toggle("is-pair", letters.length === 2);
 
@@ -779,10 +1736,11 @@
     }
   }
 
-  /* ---------- 备份：导出 / 导入 ----------
-     导出走 Blob 下载，导入用 FileReader 读文本，都只调 store.js 的两个新函数。 */
+  /* ---------- 备份：单封导出 / 导入 ----------
+     12/19：导出改为一封一个文件（在拆信层点「导出这封」），不再一键打包全部——
+     那样每来一封新信再点一次，旧信会被反复打包，文件里越攒越重复、全混在一起。
+     导入仍用 FileReader 读文本，走 importLetters 按 id 去重；两种文件都认。 */
   (function () {
-    var exportBtn = document.getElementById("backup-export");
     var importBtn = document.getElementById("backup-import");
     var fileInput = document.getElementById("backup-file");
     var note = document.getElementById("backup-note");
@@ -795,19 +1753,27 @@
       noteTimer = setTimeout(function () { note.hidden = true; noteTimer = null; }, 6000);
     }
 
+    /* 文件名安全化：收信人/日期里可能带 / \ : 等，换成短横，避免生成不了文件 */
+    function safeName(s) {
+      return String(s || "").replace(/[\\/:*?"<>|]/g, "-").slice(0, 24);
+    }
+
+    /* 导出当前这一封：封着/拆开都能点（按钮在拆信层，current 同在这个闭包里） */
+    var exportBtn = document.getElementById("env-export-btn");
     exportBtn.addEventListener("click", function () {
-      var blob = new Blob([exportLetters()], { type: "application/json;charset=utf-8" });
+      if (!current || !current.letter) { return; }
+      var text = exportOneLetter(current.letter.id);
+      if (!text) { showNote("这封信找不到了，没导出。"); return; }
+      var blob = new Blob([text], { type: "application/json;charset=utf-8" });
       var url = URL.createObjectURL(blob);
-      var d = new Date();
-      var stamp = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
       var a = document.createElement("a");
       a.href = url;
-      a.download = "信条备份-" + stamp + ".json";
+      a.download = "信条-" + safeName(current.letter.to) + "-" + safeName(current.letter.openAt) + ".json";
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      showNote("已导出备份文件。文件里是信件原文，请妥善保存。");
+      showNote("已导出这一封。文件里是信的原文，请妥善保存。");
     });
 
     importBtn.addEventListener("click", function () { fileInput.click(); });

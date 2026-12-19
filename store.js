@@ -180,6 +180,22 @@ function exportLetters() {
   }, null, 2);
 }
 
+/* exportOneLetter(id) —— 只导出一封，文件名由页面按收信人+开封日起。
+   12/19：替代「一键导出全部」——那样每来一封新信再点导出，会把旧信全重复打包一遍。
+   单封文件格式和全量一样（letters 数组里只放这一封），所以 importLetters 直接能读、按 id 去重。
+   找不到 id 返回空字符串，页面据此提示，不生成空文件。 */
+function exportOneLetter(id) {
+  var letter = getLetter(id);
+  if (!letter) { return ""; }
+  return JSON.stringify({
+    app: "xintiao",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    count: 1,
+    letters: [letter]
+  }, null, 2);
+}
+
 /* importLetters(jsonText) —— 从备份文本合并信件
    返回 { ok, added, skipped, invalid, reason }
    ok=false 只在格式不对或写盘失败时出现；格式不对时 reason='format'。 */
