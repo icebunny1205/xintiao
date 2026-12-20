@@ -243,6 +243,80 @@
 }
 .tear-crack.is-on { opacity: 1; }
 
+/* ============ 收尾的情绪判断框：点一下放下 ============
+   撕/烧完成后浮出的小卡片，显示这次读出的情绪 + 会开的花。
+   不显示原文；整张卡可点/可键盘操作，点一下就关闭覆盖层。 */
+.tear-read {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 12;                 /* 压在罐子接收动画（z5）之上 */
+  transform: translate(-50%, -50%);
+  width: min(340px, 86vw);
+  cursor: pointer;
+  animation: tear-read-in .34s cubic-bezier(.2, .8, .3, 1) both;
+}
+.tear-read:focus { outline: none; }
+.tear-read-card {
+  box-sizing: border-box;
+  padding: 18px 20px 14px;
+  background: #fff9f2;
+  border: 4px solid #3b2d5c;
+  border-radius: 4px;
+  box-shadow: 6px 6px 0 #c95b8a;
+  text-align: center;
+  font-family: "Ark Pixel", "Courier New", monospace;
+  color: #3b2d5c;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.tear-read:hover .tear-read-card { box-shadow: 8px 8px 0 #c95b8a; }
+.tear-read:focus-visible .tear-read-card { outline: 3px solid #9e2148; outline-offset: 4px; }
+@keyframes tear-read-in {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 16px)); }
+  to   { opacity: 1; transform: translate(-50%, -50%); }
+}
+.lg-read-top {
+  margin: 0 0 2px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #9e2148;
+}
+.lg-read-art {
+  width: 92px;
+  height: 104px;
+  margin: 2px auto 6px;
+}
+.lg-read-art .lg-full { display: block; width: 100%; height: 100%; }
+.lg-read-emo {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: #3b2d5c;
+}
+.lg-read-line {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #7a2f45;
+}
+.lg-read-reason {
+  margin: 0 0 12px;
+  font-size: 11px;
+  line-height: 1.7;
+  color: #8a6f85;
+}
+.lg-read-tap {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #a18c9b;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tear-read { animation: none; }
+}
+
 /* ============ 纸下面的一行字 ============ */
 .tear-hint {
   margin: 0;

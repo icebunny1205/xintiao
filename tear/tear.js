@@ -401,15 +401,18 @@
     }
   }
 
-  /* 收尾：纸屑（tear）或纸灰（ash）落进情绪种子罐，停一拍再关。
-     没有 LetGo 时退回旧文案，不影响撕纸本身。 */
+  /* 收尾：纸屑（tear）或纸灰（ash）落进情绪种子罐，弹出一次情绪判断框。
+     没有 LetGo 时退回旧文案，不影响撕纸本身。
+     返回关闭函数 finishClose（供判断框点击 / 自动兜底调用），失败返回 null。 */
   function letGoMoment(kind) {
     /* 覆盖层已被取消/关闭时，挂起的延时不能再记一次，也不能往已卸载的节点上写 */
     if (!overlay || !window.LetGo || typeof LetGo.record !== 'function') {
-      return false;
+      return null;
     }
     var before = (typeof LetGo.get === 'function') ? LetGo.get().count : 0;
-    var state = LetGo.record(kind);
+    /* 把写下的话交进去判一次情绪；letgo 只留情绪类别，原文当场丢弃不落盘 */
+    var emoKey = (typeof LetGo.judgeEmotion === 'function') ? LetGo.judgeEmotion(draftText) : '';
+    var state = LetGo.record(kind, draftText);
     var box = document.createElement('div');
     box.className = 'tear-letgo';
     box.setAttribute('aria-hidden', 'true');
@@ -422,7 +425,35 @@
     overlay.appendChild(box);
     choice.hidden = true;   /* 收下这一刻，不再留着「改文字」 */
     hint.textContent = '';
-    return true;
+
+    /* 只关一次：判断框点击或自动兜底都走这里，避免重复 onDone */
+    var done = false;
+    function finishClose() {
+      if (done) return;
+      done = true;
+      close();
+      if (typeof onDone === 'function') onDone();
+    }
+
+    /* 情绪判断框：读出这次的情绪 + 会开出的花，点一下就放下。
+       罐子先落一拍，判断框再浮上来；不显示原文。 */
+    if (typeof LetGo.readCardHTML === 'function') {
+      var card = document.createElement('div');
+      card.className = 'tear-read';
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('aria-label', 'AI 读出的情绪，点一下放下');
+      card.innerHTML = '<div class="tear-read-card">' + LetGo.readCardHTML(emoKey) + '</div>';
+      card.addEventListener('click', finishClose);
+      card.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); finishClose(); }
+      });
+      later(function () {
+        if (overlay) { overlay.appendChild(card); card.focus(); }
+      }, 480);
+    }
+
+    return finishClose;
   }
 
   function fall() {
@@ -435,11 +466,10 @@
     });
     later(function () {
       state = 'done';
-      if (letGoMoment('tear')) {
-        later(function () {
-          close();
-          if (typeof onDone === 'function') onDone();
-        }, LETGO_STAY);
+      var finishClose = letGoMoment('tear');
+      if (finishClose) {
+        /* 判断框点一下就关；6 秒没人点也自动收，避免卡住 */
+        later(finishClose, 6000);
         return;
       }
       hint.textContent = '没有了。';
@@ -645,11 +675,10 @@
       burnOn = false;
       burnTimer = 0;
       state = 'done';
-      if (letGoMoment('ash')) {
-        later(function () {
-          close();
-          if (typeof onDone === 'function') onDone();
-        }, LETGO_STAY);
+      var finishClose = letGoMoment('ash');
+      if (finishClose) {
+        /* 判断框点一下就关；6 秒没人点也自动收，避免卡住 */
+        later(finishClose, 6000);
       } else {
         hint.textContent = '没有了。';
         later(function () {
