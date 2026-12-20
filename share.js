@@ -31,6 +31,89 @@
     return /^#[0-9a-fA-F]{6}$/.test(String(s || '')) ? String(s).toUpperCase() : '';
   }
 
+  /* ---------- v8（12/20）：更短的分享链接 ----------
+     旧链接：read.html?letter=<LZ(JSON)>（字段全名 + 还要 encodeURIComponent）
+     新链接：read.html#l=2<压缩串>
+       · 载荷用「|」拼字段：from|to|开封日|写信日|信纸|字色|是否盲封|正文
+         日期转成 2020-01-01 起的天数（36 进制），空字段留空，正文放最后（里面可以有 |）
+       · 压缩串把 LZ 的 + / $ 换成 - / _，整段可直接放进 #，不再二次转义
+       · 放在 # 后面还有一个好处：浏览器不会把 # 内容发给服务器
+     旧链接的 decode() 与 encode() 保持不动，readSharedLetter 两套都认。 */
+  function escMeta(s) {
+    return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/\|/g, '\\p');
+  }
+  function unescMeta(s) {
+    return String(s == null ? '' : s).replace(/\\p/g, '|').replace(/\\\\/g, '\\');
+  }
+  var ORD_BASE = Date.UTC(2020, 0, 1);
+  function toOrd(ymd) {
+    if (!validYmd(ymd)) { return ''; }
+    var p = ymd.split('-').map(Number);
+    var days = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - ORD_BASE) / 86400000);
+    return days < 0 ? '' : days.toString(36);
+  }
+  function fromOrd(ord) {
+    if (typeof ord !== 'string' || !/^[0-9a-z]+$/i.test(ord)) { return ''; }
+    var days = parseInt(ord, 36);
+    if (!isFinite(days) || days < 0) { return ''; }
+    var d = new Date(ORD_BASE + days * 86400000);
+    var y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, day = d.getUTCDate();
+    function p2(n) { return (n < 10 ? '0' : '') + n; }
+    var out = y + '-' + p2(m) + '-' + p2(day);
+    return validYmd(out) ? out : '';
+  }
+  function safeLz(raw) {
+    /* LZ 的 URI 字母表是 A-Za-z0-9+-$；- 在 URL 里本来就安全，只把 + 和 $ 换成 . 和 _（字母表里没有这两个，不会撞） */
+    return LZString.compressToEncodedURIComponent(raw).replace(/\+/g, '.').replace(/\$/g, '_');
+  }
+  function unsafLz(s) {
+    return String(s).replace(/\./g, '+').replace(/_/g, '$');
+  }
+
+  function encodeV2(letter, mode) {
+    if (!hasLZ() || !letter) { return ''; }
+    try {
+      var p = toPayload(letter, mode);
+      var raw = [
+        escMeta(p.from), escMeta(p.to),
+        toOrd(p.openAt), toOrd(p.createdAt),
+        escMeta(p.skin), escMeta(p.ink),
+        p.mode === 'blind' ? '1' : '0',
+        p.text
+      ].join('|');
+      return '2' + safeLz(raw);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function decodeV2(raw) {
+    if (!hasLZ() || typeof raw !== 'string' || raw.charAt(0) !== '2') { return null; }
+    try {
+      var str = LZString.decompressFromEncodedURIComponent(unsafLz(raw.slice(1)));
+      if (!str) { return null; }
+      var parts = str.split('|');
+      if (parts.length < 8) { return null; }
+      var text = parts.slice(7).join('|');
+      if (!text.trim()) { return null; }
+      if (text.length > LIMITS.maxText) { text = text.slice(0, LIMITS.maxText); }
+      var openAt = fromOrd(parts[2]);
+      if (!validYmd(openAt)) { return null; }
+      return {
+        from: unescMeta(parts[0]).slice(0, 20),
+        to: unescMeta(parts[1]).slice(0, 20),
+        text: text,
+        openAt: openAt,
+        createdAt: fromOrd(parts[3]),
+        skin: unescMeta(parts[4]).slice(0, 12),
+        ink: validInk(unescMeta(parts[5])),
+        mode: parts[6] === '1' ? 'blind' : 'instant'
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
   function toPayload(letter, mode) {
     return {
       from: String(letter.from || '').slice(0, 20),
@@ -84,27 +167,39 @@
      v7：mode 传 'blind' 生成盲封链接，其他值 / 不传都是「现在就能拆」；
      file:// 本地打开（origin 是 null）或 lz-string 没加载时返回空字符串，由页面提示 */
   function buildShareUrl(letter, baseHref, mode) {
-    var compressed = encode(letter, mode);
-    if (!compressed) { return ''; }
+    /* v8：优先用更紧凑的 #l= 短格式（压缩串本身已 URL 安全，不用再转义） */
+    var compact = encodeV2(letter, mode);
+    if (!compact) { return ''; }
     var href = baseHref || (typeof location !== 'undefined' ? location.href : '');
     if (!href || href.indexOf('file:') === 0) { return ''; }
     var base = href.split('#')[0].split('?')[0].replace(/[^/]*$/, 'read.html');
-    /* 必须再 encodeURIComponent 一次：压缩串里含 "+"，URLSearchParams 会把 "+" 当成空格 */
-    return base + '?letter=' + encodeURIComponent(compressed);
+    return base + '#l=' + compact;
   }
 
   /* 从 ?letter= 读出一封信；参数读不到、解压失败、字段不合法都返回 null */
   function readSharedLetter(search) {
-    var q = typeof search === 'string'
-      ? search
-      : (typeof location !== 'undefined' ? location.search : '');
-    var raw = null;
-    try {
-      raw = new URLSearchParams(q).get('letter');
-    } catch (e) {
-      return null;
+    /* 显式传字符串：按旧格式 ?letter= 解析（也认 #l=），方便测试与调用方 */
+    if (typeof search === 'string') {
+      if (/^#/.test(search)) {
+        var hm = /(?:^#|&)l=([^&]+)/.exec(search);
+        return hm ? decodeV2(hm[1]) : null;
+      }
+      var q0 = null;
+      try { q0 = new URLSearchParams(search).get('letter'); } catch (e) { return null; }
+      return decode(q0);
     }
-    return decode(raw);
+    /* 默认从地址栏读：先认旧链接 ?letter=，再认新链接 #l=2... */
+    var legacy = null;
+    try {
+      legacy = new URLSearchParams(typeof location !== 'undefined' ? location.search : '').get('letter');
+    } catch (e) { legacy = null; }
+    if (legacy) {
+      var got = decode(legacy);
+      if (got) { return got; }
+    }
+    var hash = typeof location !== 'undefined' ? (location.hash || '') : '';
+    var m = /(?:^#|&)l=([^&]+)/.exec(hash);
+    return m ? decodeV2(m[1]) : null;
   }
 
   /* 在本地信箱里找同一封信（正文 + 收件人 + 落款 + 写信日期 + 到期日都相同），防重复导入。
@@ -199,6 +294,8 @@
     saveToMailbox: saveToMailbox,
     copy: copy,
     _encode: encode,
-    _decode: decode
+    _decode: decode,
+    _encodeV2: encodeV2,
+    _decodeV2: decodeV2
   };
 })(typeof window !== 'undefined' ? window : this);

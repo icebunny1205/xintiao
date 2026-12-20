@@ -20,31 +20,99 @@
   /* ---------- 情绪 → 花型 / 花色 ---------- */
   /* 判断入口集中在 judgeEmotion(text)：目前是关键词模拟，将来接真模型只需替换这一个函数，
      返回同样的 key 即可，花型/花色/花房逻辑都不用动。 */
+  /* 权重词表：数字越大越能代表这种情绪；长词优先匹配、占位防重复，
+     再叠加否定翻转（不开心→难过 / 别难过→温柔）、程度词（很/太/真的 ×1.25）、
+     「但是/不过」转折后加权、感叹号加权。纯本地、零请求，接真模型时仍只需换入口。 */
   var EMOTIONS = [
-    { key: "joy", name: "欢喜", base: "#f4cf5e", keywords: ["开心", "高兴", "快乐", "哈哈", "太好了", "喜欢", "幸福", "笑", "终于", "阳光"], reason: "语气轻快，出现「终于」「阳光」等正向表达" },
-    { key: "longing", name: "想念", base: "#b79ce0", keywords: ["想你", "想念", "思念", "怀念", "牵挂", "想起", "那年", "如果"], reason: "回忆与牵挂类意象，指向「想念」" },
-    { key: "calm", name: "平静", base: "#8fd0b8", keywords: ["平静", "安静", "还好", "没事", "淡淡", "慢慢", "雨", "什么也没"], reason: "低强度、节奏舒缓，没有明显情绪起伏" },
-    { key: "relief", name: "释然", base: "#f3b4cc", keywords: ["算了", "放下", "释然", "过去", "没关系", "也好", "不追问"], reason: "「算了」「也好」等表达，指向放下与释然" },
-    { key: "sad", name: "难过", base: "#7fa3d4", keywords: ["难过", "伤心", "哭", "累", "委屈", "失落", "没敢", "一整晚"], reason: "出现「哭」「没敢」等低落表达" },
-    { key: "tender", name: "温柔", base: "#f0a58f", keywords: ["温柔", "珍惜", "谢谢", "记得", "多穿", "别逞强", "一直", "陪"], reason: "关怀与祈愿类语句，语气温柔" },
-    { key: "hope", name: "期待", base: "#ef9a55", keywords: ["期待", "希望", "明天", "未来", "等", "再等", "去看", "总有一天"], reason: "「再等」「明天」等未来指向，判断为期待" },
-    { key: "lonely", name: "孤独", base: "#9a92b4", keywords: ["孤独", "孤单", "一个人", "没人", "寂寞", "只有自己", "影子"], reason: "「一个人」「只有自己」等孤立表达" }
+    { key: "joy", name: "欢喜", base: "#f4cf5e", reason: "语气轻快，出现正向、雀跃的表达", lex: [["超级开心",2.5],["好开心",2.5],["太开心",2.5],["开心",2],["高兴",2],["快乐",2],["哈哈",2],["嘿嘿",1.8],["嘻嘻",1.8],["太好了",2.2],["太棒了",2.2],["好棒",2],["喜欢",1.6],["幸福",2],["满足",1.6],["兴奋",1.8],["激动",1.6],["惊喜",1.8],["阳光",1.2],["终于",1.2],["笑死",2],["笑",0.9],["轻松",1.4],["值得",1.2],["成功了",2],["成功",1.4],["上岸",1.8],["录取",1.8],["赢了",1.8],["甜",1.2],["暖",1.2],["棒",1.4],["爽",1.4],["顺利",1.4]] },
+    { key: "longing", name: "想念", base: "#b79ce0", reason: "回忆与牵挂类意象，指向想念", lex: [["好想你",2.6],["想起你",2.4],["想你",2.2],["想念",2.2],["思念",2.2],["怀念",2],["牵挂",1.8],["想起",1.6],["那年",1.4],["那天",1.2],["如果",1],["要是",1],["当初",1.6],["以前",1],["曾经",1.4],["回忆",1.8],["梦见",1.8],["梦到",1.8],["好久不见",2],["舍不得",1.8],["放不下",2],["忘不了",2],["走不出来",2],["还想着",1.8],["好想",1.6],["想见",1.8],["照片",1],["遗憾",1.4]] },
+    { key: "calm", name: "平静", base: "#8fd0b8", reason: "低强度、节奏舒缓，没有明显情绪起伏", lex: [["什么也没做",2],["什么也没",1.8],["安静地",2.2],["平静",2.2],["安静",2],["宁静",2],["还好",1.4],["没事",1.4],["淡淡",1.6],["慢慢",1],["平常",1.2],["顺其自然",2],["无所谓",1.2],["看淡",1.8],["踏实",1.4],["安稳",1.6],["休息",1.2],["发呆",1.6],["散步",1.2],["喝茶",1.2],["呼吸",1.2],["慢下来",1.8],["不急",1.4],["随缘",1.6],["就这样",1.2],["也挺好",1.6],["安心",1.6],["放空",1.8],["待着",1]] },
+    { key: "relief", name: "释然", base: "#f3b4cc", reason: "表达放下、接受与不追问，指向释然", lex: [["就这样吧",1.8],["到此为止",1.8],["不追问",2],["各自安好",1.8],["不纠结",1.8],["想通了",2.2],["看开了",2.2],["释然",2.4],["释怀",2.2],["算了",2.4],["放下了",2.2],["放下",1.8],["没关系",1.6],["也好",1.4],["翻篇",2],["放手",1.4],["松口气",1.8],["坦然",1.8],["接受",1.2],["认了",1.4],["不管了",1.8],["随它去",1.8],["祝好",1.6],["过去",0.9],["不用了",1.2]] },
+    { key: "sad", name: "难过", base: "#7fa3d4", reason: "出现低落、委屈或想哭的表达", lex: [["哭了一整晚",3],["一整晚",2],["不开心",2.4],["不高兴",2.4],["不快乐",2.4],["没意思",1.8],["想哭",2.4],["哭了",2.2],["哭",2],["眼泪",2],["泪",1.2],["难过",2.2],["伤心",2.2],["委屈",2],["失落",2],["没敢",1.8],["心痛",2.2],["心碎",2.4],["崩溃",2.4],["压抑",2],["痛苦",2.2],["难受",2],["失眠",1.8],["睡不着",1.8],["撑不住",2.2],["疲惫",1.8],["累",1.4],["心酸",2],["空落落",2],["失败",1.6],["搞砸",2],["后悔",2],["自责",2],["对不起",1.2],["抱歉",1.2],["低落",1.8],["沮丧",1.8],["消沉",1.8],["熬",1],["疼",1.2],["唉",1.4],["哎",1]] },
+    { key: "angry", name: "生气", base: "#e0645f", reason: "出现指责、烦躁或攻击性的语气", lex: [["你有病吧",3],["有病吧你",3.2],["脑子有病",3],["脑子进水",2.6],["神经病",3],["有病吧",2.8],["有病",2.2],["神经",2.2],["傻逼",3],["傻b",3],["煞笔",3],["沙比",2.6],["sb",2.4],["他妈的",2.8],["妈的",2.6],["特么",2.6],["去死",3],["该死",2.6],["卧槽",2.2],["我靠",1.8],["妈的",2.6],["滚开",2.8],["滚",2.6],["闭嘴",2.6],["关你屁事",2.8],["关你什么事",2.2],["少管",1.8],["烦死了",2.8],["烦死",2.6],["好烦",2.2],["烦躁",2.2],["心烦",2],["烦",1.4],["气死了",3],["气死",2.8],["生气",2.4],["愤怒",2.6],["火大",2.6],["来气",2.4],["抓狂",2.6],["暴躁",2.4],["受不了",2],["忍不了",2.2],["受够了",2.6],["够了",1.8],["讨厌",2],["恨",2.2],["恶心",2.2],["无语",1.8],["离谱",1.8],["凭什么",2],["真服了",2.2],["服了",1.4],["呵呵",2],["放屁",2.2],["胡说",1.6],["少来",1.6],["别烦",2.4],["别惹",2],["欠揍",2.4],["找打",2.2],["你谁啊",1.8],["艹",2.4],["操",2.2]] },
+    { key: "despair", name: "绝望", base: "#6b6f9e", reason: "出现无望、被压垮或撑不下去的表达", lex: [["不想活了",3.4],["活不下去",3.2],["撑不下去了",3],["结束一切",3],["生无可恋",3],["万念俱灰",3],["走投无路",3],["看不到希望",2.8],["彻底完了",3],["放弃自己",2.6],["一片黑暗",2.6],["暗无天日",2.8],["毫无意义",2.6],["没有意义",2.2],["没希望了",3],["没救了",2.8],["想死",3],["心死了",2.6],["绝望",3],["无望",2.4],["死心",2.2],["麻木",2.2],["没希望",2.4],["完了",1.6],["完蛋",1.8],["糟糕透顶",2]] },
+    { key: "tender", name: "温柔", base: "#f0a58f", reason: "关怀、叮嘱与陪伴类语句，语气温柔", lex: [["站在你这边",2.2],["别又逞强",2.2],["别难过",2.2],["别哭",2.2],["别怕",2],["别逞强",2],["好好吃饭",1.8],["注意身体",1.8],["多点睡",1.8],["早点睡",1.8],["照顾好",1.8],["温柔",2],["珍惜",1.8],["谢谢",1.6],["感谢",1.6],["记得",1.4],["多穿",1.8],["逞强",1],["一直",1.2],["陪你",1.8],["陪",1.2],["照顾",1.6],["心疼",1.8],["抱抱",1.8],["拥抱",1.6],["乖",1.4],["保重",1.8],["辛苦",1.6],["祝福",1.6],["愿你",1.8],["希望你",1.6],["爱你",2],["在乎",1.4],["守护",1.6],["柔软",1.4],["贴心",1.6]] },
+    { key: "hope", name: "期待", base: "#ef9a55", reason: "指向未来的计划与盼望，判断为期待", lex: [["总有一天",2.2],["会好起来",2.2],["会好的",2.2],["再等等",2],["期待",2],["希望",1.8],["明天",1.6],["未来",1.4],["再等",1.8],["等着",1.4],["等我",1.2],["去看",1.4],["带你",1.4],["会好",1.6],["相信",1.6],["加油",2],["努力",1.4],["坚持",1.4],["盼望",2],["盼",1.2],["向往",1.8],["打算",1.2],["计划",1],["下次",1.4],["以后",1.2],["将来",1.4],["明年",1.4],["新年",1.4],["毕业",1.4],["出发",1.4],["开始",1],["重新",1.2],["一定",1.2],["争取",1.4],["等",0.6]] },
+    { key: "lonely", name: "孤独", base: "#9a92b4", reason: "出现独自、无人可诉的孤立表达", lex: [["只剩下我",2.4],["只有自己",2.2],["自己一个人",2],["格格不入",2.2],["一个人走",2.2],["一个人的",1.8],["城市很大",1.8],["身边没人",2.2],["没人懂",2.2],["没人陪",2.2],["被遗忘",1.8],["谁也没有",1.8],["不属于",1.4],["孤独",2.4],["孤单",2.4],["一个人",1.8],["没人",1.8],["没有人",1.8],["寂寞",2.2],["只剩我",2.2],["影子",1.6],["空荡",1.8],["无人",1.8],["独自",2],["多余",1.4],["冷清",1.6],["陌生",1.2],["透明",1.2]] }
   ];
   var EMO_BY_KEY = {};
-  for (var ei = 0; ei < EMOTIONS.length; ei++) { EMO_BY_KEY[EMOTIONS[ei].key] = EMOTIONS[ei]; }
+  var EMO_TERMS = [];
+  var EMO_ORDER = ["despair", "angry", "sad", "longing", "lonely", "joy", "tender", "hope", "relief", "calm"];
+  /* 单字词容易嵌在普通词里被误伤：如「麻烦」的烦、「滚动」的滚、「操心」的操、「可靠」的靠 */
+  var EMO_SKIP_BEFORE = { "烦": "麻耐", "滚": "", "操": "体节", "靠": "", "等": "平同", "完了": "写做吃看说买洗干弄搞忙改考" };
+  var EMO_SKIP_AFTER = { "滚": "动烫筒", "操": "作心场体练", "靠": "近山谱边", "烦": "琐", "等": "于级候" };
+  (function () {
+    for (var i = 0; i < EMOTIONS.length; i++) {
+      var e = EMOTIONS[i];
+      EMO_BY_KEY[e.key] = e;
+      for (var j = 0; j < e.lex.length; j++) {
+        EMO_TERMS.push({ w: e.lex[j][0], e: e.key, wt: e.lex[j][1], len: e.lex[j][0].length });
+      }
+    }
+    EMO_TERMS.sort(function (a, b) { return b.len - a.len; });
+  })();
+
+  function judgeScore(text) {
+    text = String(text == null ? "" : text).replace(/\s+/g, "");
+    var empty = { key: "calm", conf: 52, top: 0, margin: 0 };
+    if (!text) { return empty; }
+    var scores = {}, used = [];
+    var cut = -1, cm = /(但是|但|不过|可是|却|然而|只是)/g, mm;
+    while ((mm = cm.exec(text))) { cut = mm.index; }
+    for (var t = 0; t < EMO_TERMS.length; t++) {
+      var term = EMO_TERMS[t], from = 0, idx;
+      if (term.len > text.length) { continue; }
+      while ((idx = text.indexOf(term.w, from)) >= 0) {
+        from = idx + 1;
+        var busy = false, k;
+        for (k = idx; k < idx + term.len; k++) { if (used[k]) { busy = true; break; } }
+        if (busy) { continue; }
+        var pre = text.slice(Math.max(0, idx - 2), idx);
+        var pb = EMO_SKIP_BEFORE[term.w], pa = EMO_SKIP_AFTER[term.w];
+        if ((pb && pb.indexOf(text.charAt(idx - 1)) >= 0) || (pa && pa.indexOf(text.charAt(idx + term.len)) >= 0)) { continue; }
+        var neg = (/(特别|告别|区别|分别|级别|性别|类别|识别|个别|派别)$/.test(pre) ? false : /[不没未别莫勿非]$/.test(pre)) || /(不太|不够|并不|从不|没有|别再|不要)$/.test(pre);
+        var comfort = /^(别|不要|不许)/.test(pre);
+        var target = term.e, wt = term.wt;
+        if (neg) {
+          if (comfort && (target === "sad" || target === "lonely" || target === "tender" || target === "joy")) {
+            target = "tender"; wt = Math.max(wt, 1.2);
+          } else if (target === "joy" || target === "hope") {
+            target = "sad"; wt = 1.2;
+          } else if (target === "relief") {
+            target = "longing"; wt = 1.25;
+          } else {
+            target = "";
+          }
+        }
+        if (!target) { continue; }
+        for (k = idx; k < idx + term.len; k++) { used[k] = 1; }
+        var mult = 1;
+        if (/(很|太|真|好|挺|超|巨|蛮|最|更|特别|非常|超级|真的|十分|格外|彻底|都要)$/.test(pre)) { mult *= 1.25; }
+        if (cut >= 0) { mult *= (idx >= cut ? 1.35 : 0.8); }
+        scores[target] = (scores[target] || 0) + wt * mult;
+      }
+    }
+    if (/(hhh+|233+)/i.test(text)) { scores.joy = (scores.joy || 0) + 1.6; }
+    if (/(呜呜|555|嘤嘤|tat|qaq)/i.test(text)) { scores.sad = (scores.sad || 0) + 1.8; }
+    if (/[?？][!！]|[!！][?？]|[?？]{3,}/.test(text)) { scores.angry = (scores.angry || 0) + 0.9; }
+    if (/[!！]/.test(text)) {
+      for (var e in scores) { if (e !== "calm") { scores[e] *= 1.12; } }
+    }
+    var list = [];
+    for (var key in scores) { list.push({ key: key, s: scores[key] }); }
+    list.sort(function (a, b) {
+      if (b.s !== a.s) { return b.s - a.s; }
+      return EMO_ORDER.indexOf(a.key) - EMO_ORDER.indexOf(b.key);
+    });
+    if (!list.length || list[0].s < 0.9) { return empty; }
+    var top = list[0], second = list[1] ? list[1].s : 0;
+    var conf = Math.max(55, Math.min(94, Math.round(55 + top.s * 9 + (top.s - second) * 6)));
+    return { key: top.key, conf: conf, top: top.s, margin: top.s - second };
+  }
 
   /* 唯一的判断入口：文字 → 情绪 key。接真模型时替换这里，保持返回 key 即可。 */
   function judgeEmotion(text) {
-    text = String(text == null ? "" : text);
-    var best = null, bestScore = 0;
-    for (var i = 0; i < EMOTIONS.length; i++) {
-      var score = 0;
-      for (var j = 0; j < EMOTIONS[i].keywords.length; j++) {
-        if (text.indexOf(EMOTIONS[i].keywords[j]) >= 0) { score++; }
-      }
-      if (score > bestScore) { bestScore = score; best = EMOTIONS[i]; }
-    }
-    return best ? best.key : "calm";   /* 读不出时默认平静，不硬猜 */
+    return judgeScore(text).key;   /* 读不出时默认平静，不硬猜 */
   }
 
   /* 往白/黑混合，而不是各通道加同一个数——后者会让暖色（如橙）偏成绿色 */
@@ -68,15 +136,10 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
-  /* AI 试玩用的置信度：命中关键词越多越高，读不出给个保守值 */
+  /* AI 试玩用的置信度：与 judgeScore 同一套打分，保证「判断结果」和百分比一致 */
   function emoConfidence(text, key) {
-    var e = EMO_BY_KEY[key];
-    if (!e) { return 64; }
-    var hits = 0;
-    for (var i = 0; i < e.keywords.length; i++) {
-      if (String(text).indexOf(e.keywords[i]) >= 0) { hits++; }
-    }
-    return hits ? Math.min(96, 72 + hits * 8) : 64;
+    var r = judgeScore(text);
+    return r.key === key ? r.conf : 56;
   }
 
   function pad(n) { return ("0" + n).slice(-2); }
@@ -352,6 +415,8 @@
       case "calm": return bloomCalm(pal);
       case "relief": return bloomRelief(pal);
       case "sad": return bloomSad(pal);
+      case "angry": return bloomAngry(pal);
+      case "despair": return bloomDespair(pal);
       case "tender": return bloomTender(pal);
       case "hope": return bloomHope(pal);
       case "lonely": return bloomLonely(pal);
@@ -428,6 +493,28 @@
     out += R(8, 6, 4, 3, pal.petal) + R(7, 9, 6, 4, pal.petal) + R(8, 13, 4, 2, pal.petalDk);
     out += R(6, 10, 2, 4, C.leaf) + R(12, 10, 2, 4, C.leaf) + R(9, 15, 2, 2, C.leafMid);
     return out + R(9, 7, 1, 4, pal.petalHi);
+  }
+  function bloomAngry(pal) {
+    var out = "";
+    out += R(8, 1, 4, 4, pal.petalHi) + R(8, 15, 4, 4, pal.petalHi);
+    out += R(1, 8, 4, 4, pal.petalHi) + R(15, 8, 4, 4, pal.petalHi);
+    out += R(3, 3, 3, 3, pal.petalDk) + R(14, 3, 3, 3, pal.petalDk);
+    out += R(3, 14, 3, 3, pal.petalDk) + R(14, 14, 3, 3, pal.petalDk);
+    out += R(4, 6, 12, 8, pal.petal) + R(6, 4, 8, 12, pal.petal);
+    out += R(6, 6, 8, 8, pal.petalHi);
+    out += R(8, 8, 4, 4, FLOWER_CORE2) + R(9, 9, 2, 2, FLOWER_CORE);
+    return out;
+  }
+  /* 绝望：低垂枯萎的花，花瓣一片片往下掉 */
+  function bloomDespair(pal) {
+    var out = "";
+    out += R(14, 4, 1, 4, C.leafMid) + R(13, 7, 1, 3, C.leafMid) + R(13, 10, 1, 7, C.leafMid);
+    out += R(14, 12, 4, 1, C.leaf) + R(15, 13, 3, 1, C.leaf);
+    out += R(8, 2, 5, 1, pal.petalDk);
+    out += R(6, 3, 2, 4, pal.petalDk) + R(8, 3, 3, 5, pal.petal) + R(11, 3, 2, 4, pal.petalDk);
+    out += R(8, 4, 1, 3, pal.petalHi) + R(9, 6, 1, 2, FLOWER_CORE2);
+    out += R(4, 9, 1, 1, pal.petalHi) + R(5, 13, 1, 1, pal.petal) + R(2, 16, 1, 1, pal.petalHi) + R(17, 16, 1, 1, pal.petalDk);
+    return out;
   }
   function bloomTender(pal) {
     var out = "";
@@ -1204,6 +1291,7 @@
     garden: garden,
     nameBloom: nameBloom,
     judgeEmotion: judgeEmotion,
+    miniFlowerSVG: miniFlowerSVG,
     readCardHTML: readCardHTML,
     openGarden: openGardenDialog,
     EMOTIONS: EMOTIONS,

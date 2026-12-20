@@ -3439,7 +3439,7 @@ main {
    横图 1920×933 → 48.6vw；竖图 768×1024 → 133.3vw。
    写信/信箱/读信页仍用 body 原来的 cover。 */
 body.page-home {
-  --lobby-bg: url("img/lobby-bg-time.png");
+  --lobby-bg: url("img/lobby-bg-time.webp");
   --lobby-bg-h: 48.6vw;        /* 933 / 1920 × 100vw */
   --lobby-sky-top: #728BFE;
   --lobby-sky-edge: #728CFE;
@@ -3500,7 +3500,7 @@ body.page-home .lobby-actions .btn-lobby {
   /* 手机换成竖版门面图：768×1024（3:4），同样 contain 等比完整显示。
      133.3vw = 1024 / 768 × 100vw，渐变在这个高度收口，正好贴住图片顶边。 */
   body.page-home {
-    --lobby-bg: url("img/lobby-bg-time-mobile.png");
+    --lobby-bg: url("img/lobby-bg-time-mobile.webp");
     --lobby-bg-h: 133.3vw;
     --lobby-sky-top: #6E93EC;
     --lobby-sky-edge: #5D89E9;   /* 取自竖图顶部边缘 */
@@ -3696,3 +3696,44 @@ html::-webkit-scrollbar-button:vertical:end:increment {
   height: 0 !important;
 }
 html::-webkit-scrollbar-corner { background: transparent; }
+
+/* ============================================================
+   12/20 手机端信箱卡片：小卡改成整行单列
+   ------------------------------------------------------------
+   原来 ≤600px 仍是两列：390px 屏上每张只有 167px，标题区
+   只剩 51px，24px 像素字只放得下两个字，名字全被截成「未…」。
+   这里把 ≤600px 全部改成一列，卡片宽度和首封大卡一致（342px），
+   标题可用宽度回到 ~218px；601–860px 用两列，避免 3 列时标题
+   同样被挤成三四个字。
+   ============================================================ */
+@media (max-width: 860px) and (min-width: 601px) {
+  #letter-list,
+  #letter-list.is-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #letter-list .letter:first-child,
+  #letter-list.is-single .letter:first-child {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 600px) {
+  #letter-list,
+  #letter-list.is-pair {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    gap: 14px;
+  }
+  #letter-list .letter,
+  #letter-list.is-single .letter:first-child,
+  #letter-list.is-pair .letter:first-child {
+    grid-column: auto;
+    grid-row: auto;
+    min-height: 176px;
+  }
+  #letter-list .letter:first-child {
+    grid-column: auto;
+    grid-row: auto;
+    min-height: 196px;
+  }
+}
