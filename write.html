@@ -211,6 +211,59 @@
   /* 长信提示给大贴纸让出右端空间，避免文字压到贴纸上 */
   #share-len-tip { padding-right: 64px; }
 
+  /* 12/20 盲封：写信时由发信人勾选，存进信的 blind 字段；
+     不勾 = 普通分享（提前拆的权利让给对方），勾上 = 只能等到开封日才拆 */
+  .blind-opt {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 2px 0;
+    cursor: pointer;
+  }
+  .blind-opt input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    margin: 0;
+  }
+  .blind-box {
+    position: relative;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    box-sizing: border-box;
+    background: #FEF0F4;
+    border: 2px solid #9E2148;
+  }
+  .blind-opt input:checked + .blind-box::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    background: #9E2148;
+  }
+  .blind-opt input:focus-visible + .blind-box {
+    outline: 2px solid #9E2148;
+    outline-offset: 2px;
+  }
+  .blind-opt:hover .blind-box { background: #FBE3EA; }
+  .blind-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+  }
+  .blind-text strong {
+    font-weight: normal;
+    color: #9E2148;
+  }
+  .blind-text em {
+    font-style: normal;
+  }
+
   /* ---------- 12/17 投递预览：封口前选一张信纸 ----------
      硬边像素风：无圆角、无模糊阴影，边框和阴影用项目已拍板的酒红系。 */
   .preview-mask {
@@ -496,6 +549,20 @@
           </div>
           <span class="field-hint">留空就写「我」</span>
         </div>
+
+        <div class="hr"></div>
+
+        <!-- 12/20 盲封：发信人自己选。封口后 blind 存进信里，信箱分享链接照它生成 -->
+        <div class="step">
+          <label class="blind-opt" for="blind-seal">
+            <input type="checkbox" id="blind-seal">
+            <span class="blind-box" aria-hidden="true"></span>
+            <span class="blind-text">
+              <strong>盲封</strong>
+              <em>不勾是普通分享：提前拆的权利让给对方；<br>勾上就严格守约，只能等到开封日那天拆。</em>
+            </span>
+          </label>
+        </div>
       </div>
 
       <div class="side-panel">
@@ -641,6 +708,7 @@
   var px1 = document.getElementById("px-1");
   var px2 = document.getElementById("px-2");
   var px3 = document.getElementById("px-3");
+  var blindSeal = document.getElementById("blind-seal");   /* 12/20 盲封勾选框 */
 
   /* ---------- 草稿自动保存：独立 key，不碰 xintiao_letters ----------
      存正文 / 收件人 / 落款 / 开封选择 / 自己选的那天。
@@ -656,7 +724,7 @@
     if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
     /* 白纸自带「　　」两个全角空格，trim() 后是空的，不能当草稿写进去 */
     var hasText = !!body.value.trim();
-    var empty = !hasText && !recipient.value && !signer.value && !openDate.value;
+    var empty = !hasText && !recipient.value && !signer.value && !openDate.value && !blindSeal.checked;
     try {
       if (empty) { localStorage.removeItem(DRAFT_KEY); return; }
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
@@ -664,7 +732,8 @@
         to: recipient.value,
         from: signer.value,
         when: currentChoice(),
-        date: openDate.value
+        date: openDate.value,
+        blind: blindSeal.checked
       }));
     } catch (e) { /* 隐私模式 / 存满了：草稿丢了也不影响写信 */ }
   }
@@ -694,6 +763,7 @@
     if (typeof d.to === "string") { recipient.value = d.to; }
     if (typeof d.from === "string") { signer.value = d.from; }
     if (typeof d.date === "string") { openDate.value = d.date; }
+    if (d.blind === true) { blindSeal.checked = true; }
     var r = document.querySelector('input[name="openWhen"][value="' + d.when + '"]');
     if (r) { r.checked = true; }
   }
@@ -1351,6 +1421,7 @@
       queueDraft();
     });
   }
+  blindSeal.addEventListener("change", queueDraft);
   refreshProgress();
 
   /* 「再想想」：先不寄了 —— 光标回到信纸末尾，接着改。
@@ -1700,7 +1771,8 @@
       openAt: pendingOpenAt,
       skin: PAPER_SKINS[skinIdx].key,
       ink: inkColor,        /* v5：选好的字色一起寄出 */
-      direction: "sent"     /* 12/18：自己写信页存下的一律算「寄出」，跟有没有落款无关 */
+      direction: "sent",    /* 12/18：自己写信页存下的一律算「寄出」，跟有没有落款无关 */
+      blind: blindSeal.checked   /* 12/20：写信时勾的盲封，存进信件，分享与信箱都照它上锁 */
     });
 
     /* A-1：存完马上查一遍。存不进就停在原地，不装成功 */
@@ -1719,7 +1791,8 @@
     progressNote.textContent = "封好了，点中间那张按钮去信箱";
 
     hidePreviewMask();   /* 统一收尾：滚动 / inert / mainAction 一次清干净，别等跳转才复位 */
-    /* 寄出成功：字色回默认，下一封从头选 */
+    /* 寄出成功：字色回默认，下一封从头选；盲封勾也清掉 */
+    blindSeal.checked = false;
     setFromHex(DEFAULT_INK);
     pvInkPanel.hidden = true;
     pvInkBtn.setAttribute("aria-expanded", "false");
@@ -1786,6 +1859,7 @@
       recipient.value = "";
       signer.value = "";
       openDate.value = "";
+      blindSeal.checked = false;
       document.querySelector('input[name="openWhen"][value="1m"]').checked = true;
       justSent = false;
       draftLocked = false;

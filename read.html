@@ -21,14 +21,45 @@
     padding: 8px 16px;
   }
 
-  /* 信纸末尾：分享来源说明 + 两个动作。信纸里原来没有这块 */
-  .read-share { margin-top: 24px; padding-top: 16px; border-top: 4px solid #FBDCE7; }
-  .read-share-note { margin: 0 0 16px; font-size: 12px; line-height: 1.8; color: #AB5870; }
-  .read-share-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
-  .read-share-actions .btn-primary,
-  .read-share-actions .btn-plain { font-size: 12px; min-height: 44px; padding: 8px 16px; }
-  .read-share-actions button:disabled { opacity: .55; cursor: default; }
-  .read-msg { margin: 12px 0 0; font-size: 12px; line-height: 1.8; color: #CA3064; }
+  /* 信纸末尾只留来源说明；两个动作移到信纸下方的独立操作条，左右分列 */
+  .read-share-note {
+    position: relative; z-index: 5;
+    margin: 16px 0 0; padding-top: 12px;
+    font-size: 12px; line-height: 1.8;
+    color: var(--letter-ink-soft, #BE90A4);
+    border-top: 2px solid rgba(250, 220, 231, .8);
+  }
+
+  /* 信封回收槽：信纸弹出后上面的信封整块收回，长信不再把按钮顶出屏幕 */
+  .env-slot {
+    display: flex; flex-direction: column; align-items: center; gap: 24px;
+    width: 100%; overflow: hidden; max-height: 680px; opacity: 1;
+    transition: max-height 420ms steps(8, end), opacity 240ms steps(4, end);
+  }
+  .env-mask.is-retracted .env-slot { max-height: 0; opacity: 0; pointer-events: none; }
+  .env-mask.is-retracted .env-stage { gap: 0; }
+
+  /* 操作条：跟信纸同宽，左右各一个按钮，按钮不随信纸滚动 */
+  .read-actions {
+    display: none; width: min(480px, 88vw); margin: 16px auto 0;
+    flex-direction: column; gap: 10px;
+  }
+  .env-mask.is-open .read-actions { display: flex; }
+  .read-actions-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .read-actions-row button {
+    min-width: 0; min-height: 40px; padding: 8px 16px;
+    font-size: 12px; line-height: 1.6;
+    border: 2px solid #9E2148; border-radius: 0;
+    box-shadow: 2px 2px 0 rgba(158, 33, 72, .45);
+    transition: transform 120ms steps(2, end), box-shadow 120ms steps(2, end);
+  }
+  .read-actions-row .btn-plain { background: #FEF0F4; color: #9E2148; }
+  .read-actions-row .btn-primary { background: #9E2148; color: #FEF0F4; }
+  .read-actions-row button:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 rgba(158, 33, 72, .45); }
+  .read-actions-row button:active { transform: none; box-shadow: none; }
+  .read-actions-row button:focus-visible { outline: 3px solid #9E2148; outline-offset: 3px; }
+  .read-actions-row button:disabled { opacity: .55; cursor: default; box-shadow: none; }
+  .read-msg { margin: 0; font-size: 12px; line-height: 1.8; text-align: center; color: #CA3064; }
   .read-msg[hidden] { display: none; }
 
   /* 12/17：提前拆确认框里的提示词——把「由收信人自己决定」点明 */
@@ -74,7 +105,8 @@
     margin: 0 auto;
     aspect-ratio: 864 / 1184;
     height: auto;
-    max-height: 72vh;
+    /* 信封收回后把纵向空间还给信纸，长信在纸内滚动，操作条始终露出 */
+    max-height: calc(100vh - 172px);
     overflow: auto;
     /* 安全区随纸宽缩放：上 15% / 左右 12% / 下 16%，四款装饰都不压字 */
     padding: 15% 12% 16%;
@@ -84,7 +116,22 @@
     background: #FEF0F4;
     border: 2px solid rgba(73, 59, 96, .42);
     box-shadow: 4px 4px 0 rgba(73, 59, 96, .18);
+    /* 12/19：滚动条平时隐身，滚动时才淡出一条低对比度细条 */
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
   }
+  /* 12/19：标准属性在前供新版 Chromium/Firefox 用，伪元素兜旧版 Chromium */
+  body.page-read .env-paper.is-scrolling { scrollbar-color: rgba(158, 33, 72, .32) transparent; }
+  body.page-read .env-paper::-webkit-scrollbar { width: 8px; height: 8px; }
+  body.page-read .env-paper::-webkit-scrollbar-track { background: transparent; }
+  body.page-read .env-paper::-webkit-scrollbar-thumb { background: transparent; border: 0; border-radius: 0; }
+  body.page-read .env-paper.is-scrolling::-webkit-scrollbar-thumb { background: rgba(158, 33, 72, .32); }
+  body.page-read .env-paper::-webkit-scrollbar-button,
+  body.page-read .env-paper::-webkit-scrollbar-button:vertical:start:decrement,
+  body.page-read .env-paper::-webkit-scrollbar-button:vertical:end:increment {
+    display: none !important; width: 0 !important; height: 0 !important;
+  }
+  body.page-read .env-paper::-webkit-scrollbar-corner { background: transparent; }
   /* 12/17：拆开后随机一款像素信纸底图。装饰只存在于背景层——背景永远
      画在文字之下，天然不挡点击、不会盖字（无需单独的装饰 DOM 层）；
      文字层统一 position:relative + z-index:5，保证永远压在装饰之上。
@@ -149,6 +196,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     body.page-read .env-mask.is-open .env-paper-wrap { animation: none; }
+    .env-slot, .read-actions-row button { transition: none; }
   }
 
   /* 打开底图的信纸卡预览：位置 / 裁切与信箱页的 .env-paper-wrap 同一套百分比 */
@@ -223,6 +271,7 @@
 <div id="env-mask" class="env-mask" role="dialog" aria-modal="true" aria-label="分享的信" hidden>
   <canvas id="env-hearts" class="env-hearts" aria-hidden="true"></canvas>
   <div class="env-stage" id="env-stage">
+    <div class="env-slot" id="env-slot">
     <div class="env is-locked" id="env" role="button" tabindex="0" aria-label="信封">
       <!-- 12/15h：与信箱同款图片底图（闭合 / 打开）；原图写死的字已擦掉，标题日期走动态绑定 -->
       <img class="env-art env-art--closed" src="img/env-envelope-closed.webp" alt="" width="960" height="668" draggable="false">
@@ -272,6 +321,7 @@
         <button class="btn-primary" type="button" id="env-confirm-ok">确定拆开</button>
       </div>
     </div>
+    </div><!-- /.env-slot -->
 
     <div class="env-paper-wrap" id="env-paper-wrap">
       <article class="env-paper" id="env-paper" tabindex="-1" aria-label="信纸">
@@ -279,15 +329,16 @@
         <div class="env-letter-body" id="env-letter-body"></div>
         <p class="env-letter-sign"><span id="env-letter-sign"></span><span id="env-letter-date"></span></p>
 
-        <div class="read-share">
-          <p class="read-share-note" id="read-note"></p>
-          <div class="read-share-actions">
-            <button class="btn-plain" type="button" id="btn-skip">只看不存</button>
-            <button class="btn-primary" type="button" id="btn-save">保存到我的信箱</button>
-          </div>
-          <p class="read-msg" id="read-msg" hidden></p>
-        </div>
+        <p class="read-share-note" id="read-note"></p>
       </article>
+    </div>
+
+    <div class="read-actions" id="read-actions">
+      <p class="read-msg" id="read-msg" hidden></p>
+      <div class="read-actions-row">
+        <button class="btn-plain" type="button" id="btn-skip">只看不存</button>
+        <button class="btn-primary" type="button" id="btn-save">保存到我的信箱</button>
+      </div>
     </div>
 
     <p class="env-letter-hint">点空白处 或 按 Esc 收起</p>
@@ -298,12 +349,25 @@
 <script src="sound.js"></script>
 <script src="lib/lz-string.min.js"></script>
 <script src="share.js"></script>
+<script src="snow.js"></script>
 <script>
 (function () {
   'use strict';
 
   var siteNav = document.getElementById('site-nav');
   var envPaper = document.getElementById('env-paper');
+  /* 12/19：看信滚动条平时隐藏，滚动时浮现，停下 1 秒自动收起 */
+  if (envPaper) {
+    var scrollHideTimer = null;
+    envPaper.addEventListener('scroll', function () {
+      envPaper.classList.add('is-scrolling');
+      if (scrollHideTimer) { clearTimeout(scrollHideTimer); }
+      scrollHideTimer = window.setTimeout(function () {
+        envPaper.classList.remove('is-scrolling');
+        scrollHideTimer = null;
+      }, 1000);
+    }, { passive: true });
+  }
   var errEl = document.getElementById('read-error');
   var errTitle = document.getElementById('read-err-title');
   var errDesc = document.getElementById('read-err-desc');
@@ -642,6 +706,14 @@
     envMask.classList.remove('is-confirming');
     env.classList.remove('is-locked');       /* 去掉后切到打开底图，信纸面板与正文随后出现 */
     envMask.classList.add('is-open');
+
+    /* 信纸弹出时把上面的信封整块收回：信纸上移、操作条留在下方，长信不再把按钮顶出屏幕。
+       减少动态效果时直接收起，不做过渡。 */
+    var retractDelay = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 0 : 260;
+    window.setTimeout(function () {
+      if (envMask.classList.contains('is-open')) { envMask.classList.add('is-retracted'); }
+    }, retractDelay);
 
     /* 拆开后信封不再是按钮、也不留在 Tab 顺序里；焦点交给信纸 */
     env.removeAttribute('role');

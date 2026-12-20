@@ -196,6 +196,25 @@ function exportOneLetter(id) {
   }, null, 2);
 }
 
+/* exportOneLetterText(id) —— 把一封信念成纯文本，导出 .txt 用。
+   抬头信息 + 分隔线 + 正文原文，不带 app/version 这些元数据，手机上直接能读。
+   注意：纯文本里没有 id，importLetters 认不出，导出的 .txt 不能再导入回信箱，
+   这是「好读」换来的取舍（旧 .json 备份仍可照常导入）。 */
+function exportOneLetterText(id) {
+  var letter = getLetter(id);
+  if (!letter) { return ""; }
+  var line = "────────────────────";
+  var out = ["信条 · 一封信", line];
+  if (letter.to) { out.push("致：" + letter.to); }
+  if (letter.from) { out.push("落款：" + letter.from); }
+  if (letter.createdAt) { out.push("写于：" + letter.createdAt); }
+  if (letter.openAt) { out.push("开封：" + letter.openAt); }
+  out.push("", line, "");
+  out.push(String(letter.text || ""));
+  out.push("", line, "来自「信条 · 时间信箱」");
+  return out.join("\n");
+}
+
 /* importLetters(jsonText) —— 从备份文本合并信件
    返回 { ok, added, skipped, invalid, reason }
    ok=false 只在格式不对或写盘失败时出现；格式不对时 reason='format'。 */
@@ -222,3 +241,18 @@ function importLetters(jsonText) {
   if (!writeAll(list)) { return { ok: false, reason: "storage", added: added, skipped: skipped, invalid: invalid }; }
   return { ok: true, added: added, skipped: skipped, invalid: invalid };
 }
+
+/* 12/19：页面级滚动条（星图那根浏览器原生的）平时隐身，滚动时才淡出，停下 1 秒收起。
+   挂 window 的 scroll，四个页面都加载本文件，一处写全站生效；passive 不挡滚动。 */
+(function () {
+  var root = document.documentElement;
+  var timer = null;
+  window.addEventListener("scroll", function () {
+    root.classList.add("is-page-scrolling");
+    if (timer) { clearTimeout(timer); }
+    timer = setTimeout(function () {
+      root.classList.remove("is-page-scrolling");
+      timer = null;
+    }, 1000);
+  }, { passive: true });
+})();

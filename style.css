@@ -2653,10 +2653,12 @@ main {
 .page-mailbox .env-paper-wrap {
   position: fixed;
   left: 50%;
-  top: calc((100vh - 136px) / 2);
+  /* 12/20：底部要给「导出 / 分享 / 回收 / 收起提示」留够位置——原来只留 168px，
+     纸底会压到「导出这封」按钮上。改为顶部留 24px、底部留 200px，纸永远停在按钮上方 */
+  top: calc((100vh - 176px) / 2);
   width: min(560px, 86vw);
   height: auto;
-  max-height: calc(100vh - 200px);
+  max-height: calc(100vh - 224px);
   z-index: 7;
   opacity: 0;
   visibility: hidden;
@@ -2682,7 +2684,7 @@ main {
   inset: auto;
   width: 100%;
   height: auto;
-  max-height: calc(100vh - 200px);
+  max-height: calc(100vh - 224px);
   box-sizing: border-box;
   padding: 32px 40px 24px;
   background: #FEF0F4;
@@ -2690,18 +2692,31 @@ main {
   box-shadow: 8px 8px 0 rgba(158, 33, 72, .28);
   overflow: auto;
   outline: none;
-  /* 长信在纸内滚动：细方块滚动条，颜色沿用站内粉色阶与墨色 */
+  /* 12/19：看信滚动条平时隐身，滚动时才淡出一条低对比度细条，别抢信纸的戏 */
   scrollbar-width: thin;
-  scrollbar-color: #9E2148 #FBDCE7;
+  scrollbar-color: transparent transparent;
 }
 
+/* 滚动中的那 1 秒：酒红降到三成，不再是一根实心深红大条 */
+.page-mailbox .env-paper.is-scrolling { scrollbar-color: rgba(158, 33, 72, .32) transparent; }
+
 .page-mailbox .env-paper::-webkit-scrollbar { width: 8px; height: 8px; }
-.page-mailbox .env-paper::-webkit-scrollbar-track { background: #FBDCE7; }
+.page-mailbox .env-paper::-webkit-scrollbar-track { background: transparent; }
 .page-mailbox .env-paper::-webkit-scrollbar-thumb {
-  background: #9E2148;
-  border: 2px solid #FBDCE7;
+  background: transparent;
+  border: 0;
   border-radius: 0;
 }
+.page-mailbox .env-paper.is-scrolling::-webkit-scrollbar-thumb { background: rgba(158, 33, 72, .32); }
+/* 旧版 Chromium 会给自绘滚动条配上默认三角箭头，一并收掉 */
+.page-mailbox .env-paper::-webkit-scrollbar-button,
+.page-mailbox .env-paper::-webkit-scrollbar-button:vertical:start:decrement,
+.page-mailbox .env-paper::-webkit-scrollbar-button:vertical:end:increment {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.page-mailbox .env-paper::-webkit-scrollbar-corner { background: transparent; }
 
 .page-mailbox .env-paper::before {
   content: "";
@@ -3653,3 +3668,31 @@ body.page-home {
   background-position: center bottom, center center !important;
   background-size: contain, cover !important;
 }
+
+/* 12/19：页面滚动条（星图页那根浏览器原生的）平时隐身，滚动时才淡出一条低对比度细条。
+   标准属性在前（Chromium 121+ / Firefox 优先），伪元素兜旧版 Chromium。
+   注意：scrollbar-color 不继承，不会影响 #letter-text 和 .env-paper 各自那套。 */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+html.is-page-scrolling {
+  scrollbar-color: rgba(158, 33, 72, .32) transparent;
+}
+html::-webkit-scrollbar { width: 8px; height: 8px; }
+html::-webkit-scrollbar-track { background: transparent; }
+html::-webkit-scrollbar-thumb {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+html.is-page-scrolling::-webkit-scrollbar-thumb { background: rgba(158, 33, 72, .32); }
+/* 原生那对三角箭头一并收掉 */
+html::-webkit-scrollbar-button,
+html::-webkit-scrollbar-button:vertical:start:decrement,
+html::-webkit-scrollbar-button:vertical:end:increment {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+html::-webkit-scrollbar-corner { background: transparent; }

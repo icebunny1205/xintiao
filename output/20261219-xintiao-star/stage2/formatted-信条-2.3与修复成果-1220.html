@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="docx-page-size" content="A4">
+<title>《信条》测试修复记录与成果展示（含星图功能）</title>
+<style>
+:root {
+  --ff-heading: "Microsoft YaHei", "微软雅黑", sans-serif;
+  --ff-body: "SimSun", "宋体", serif;
+  --fs-doc-title: 22pt;
+  --fs-subtitle: 12pt;
+  --fs-h1: 16pt;
+  --fs-h2: 14pt;
+  --fs-body: 12pt;
+  --fs-table: 10.5pt;
+  --fs-caption: 10.5pt;
+  --fs-small: 10pt;
+  --fs-pagenum: 9pt;
+  --lh-title: 1.4;
+  --lh-body: 1.75;
+  --lh-table: 1.55;
+  --fw-bold: 700;
+  --fw-normal: 400;
+  --color-primary: #7A2F45;
+  --color-accent: #9E2148;
+  --color-text: #2B2528;
+  --color-muted: #6E5F66;
+  --color-border: #D9C3CB;
+  --color-header-bg: #F6E7EC;
+  --color-stripe-bg: #FCF6F8;
+  --color-paper: #FFFFFF;
+  --color-pagenum: #8A7A82;
+  --color-rule: #B88697;
+  --bw-thin: 0.75pt;
+  --bw-medium: 1.2pt;
+  --spacing-page-top: 2.4cm;
+  --spacing-paragraph: 0.45em;
+  --spacing-section: 1.4em;
+  --spacing-block: 0.8em;
+  --margin-page: 2.4cm 2.3cm 2.3cm 2.3cm;
+  --radius-none: 0;
+}
+@page {
+  size: A4;
+  margin: 2.4cm 2.3cm 2.3cm 2.3cm;
+  @bottom-center {
+    content: counter(page);
+    font-family: var(--ff-body);
+    font-size: var(--fs-pagenum);
+    color: var(--color-pagenum);
+  }
+}
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--color-paper);
+  color: var(--color-text);
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+.doc-header {
+  margin: 0 0 var(--spacing-section) 0;
+  padding: 0 0 var(--spacing-block) 0;
+  border-bottom: var(--bw-medium) solid var(--color-rule);
+  text-align: left;
+}
+.doc-title {
+  margin: 0 0 0.35em 0;
+  padding: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-doc-title);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-title);
+  color: var(--color-primary);
+  text-align: left;
+  text-indent: 0;
+}
+.doc-meta {
+  margin: 0;
+  padding: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-small);
+  line-height: 1.6;
+  color: var(--color-muted);
+  text-align: left;
+  text-indent: 0;
+}
+h1 {
+  margin: var(--spacing-section) 0 var(--spacing-block) 0;
+  padding: 0 0 0.28em 0;
+  border-bottom: var(--bw-thin) solid var(--color-border);
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-title);
+  color: var(--color-primary);
+  text-align: left;
+  text-indent: 0;
+  page-break-after: avoid;
+}
+h2 {
+  margin: var(--spacing-block) 0 0.5em 0;
+  padding: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-title);
+  color: var(--color-accent);
+  text-align: left;
+  text-indent: 0;
+  page-break-after: avoid;
+}
+p.body-text {
+  margin: 0 0 var(--spacing-paragraph) 0;
+  padding: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-text);
+  text-align: justify;
+  text-indent: 2em;
+}
+p.note {
+  margin: 0 0 var(--spacing-block) 0;
+  padding: 6pt 10pt;
+  border-left: 3pt solid var(--color-accent);
+  background: var(--color-header-bg);
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-text);
+  text-align: left;
+  text-indent: 0;
+}
+table.data {
+  width: 100%;
+  margin: 0.3em 0 var(--spacing-block) 0;
+  border-collapse: collapse;
+  border: var(--bw-thin) solid var(--color-border);
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  line-height: var(--lh-table);
+  color: var(--color-text);
+}
+table.data caption {
+  margin: 0 0 0.35em 0;
+  padding: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary);
+  text-align: left;
+  caption-side: top;
+}
+table.data th {
+  padding: 6pt 7pt;
+  border: var(--bw-thin) solid var(--color-border);
+  background: var(--color-header-bg);
+  font-family: var(--ff-heading);
+  font-size: var(--fs-table);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-table);
+  color: var(--color-primary);
+  text-align: left;
+  vertical-align: middle;
+}
+table.data td {
+  padding: 6pt 7pt;
+  border: var(--bw-thin) solid var(--color-border);
+  background: var(--color-paper);
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  font-weight: var(--fw-normal);
+  line-height: var(--lh-table);
+  color: var(--color-text);
+  text-align: left;
+  vertical-align: top;
+}
+table.data tbody tr:nth-child(even) td {
+  background: var(--color-stripe-bg);
+}
+table.data .col-check {
+  text-align: center;
+  white-space: nowrap;
+}
+p.figure {
+  margin: var(--spacing-block) 0 0.25em 0;
+  padding: 0;
+  text-align: center;
+  text-indent: 0;
+  page-break-after: avoid;
+}
+p.figure img {
+  border: var(--bw-thin) solid var(--color-border);
+}
+p.figure-caption {
+  margin: 0 0 var(--spacing-block) 0;
+  padding: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-caption);
+  line-height: 1.7;
+  color: var(--color-muted);
+  text-align: justify;
+  text-indent: 2em;
+}
+</style>
+</head>
+<body>
+
+<div class="doc-header">
+  <p class="doc-title">《信条》时间信箱 · 报告节选</p>
+  <p class="doc-meta">2.3 分享读信 ｜ 五、测试与验证 ｜ 六、成果展示 ｜ 更新日期：2026 年 12 月 20 日</p>
+</div>
+
+<p class="note">本稿摘出三块内容：一条链接如何装下整封信；测试里修掉的关键问题；以及做出来的样子。</p>
+
+<h1 id="sec-2-3">2.3 分享读信：把整封信装进一条链接</h1>
+
+<p>分享若只发一段纯文本，信纸、字色、落款和拆信动效就全丢了。我们希望收信人点开链接看到的是一封完整的信：有信封，能亲手拆开，信纸花纹和字色原样，落款与日期也在；默认只看不存，愿意时再收进自己的信箱。写信人还可以选「盲封」，让这封信在到期前谁也拆不开。</p>
+
+<h2 id="sec-2-3-1">2.3.1 怎么把信装进链接</h2>
+
+<p>封信后，系统只取还原一封信所需的字段（收件人、落款、正文、开封日、写信日、信纸款式、字色、拆信方式），转成 JSON 后用 lz-string 压成 URL 安全字符串，再经一次 encodeURIComponent 拼在 read.html 的 ?letter= 后面。整封信就在这段参数里，不依赖服务器，发给谁都能打开。</p>
+
+<table class="data">
+  <caption>表 2-3 分享读信的关键环节</caption>
+  <thead>
+    <tr>
+      <th style="width:15%">环节</th>
+      <th style="width:47%">做法</th>
+      <th style="width:38%">为什么这样做</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>装信</td>
+      <td>只带必要字段，转 JSON 后压成 URI 安全串，再编码一次拼到 ?letter=；正文上限 8000 字</td>
+      <td>压缩串里含「+」，少编码一次会被网址解析当成空格，信会损坏</td>
+    </tr>
+    <tr>
+      <td>拆信</td>
+      <td>读取参数并解压，逐项校验（正文非空、日期必须真实存在、字段截断）；通过后显示信封，点击播放拆信动效，还原信纸、字色、落款与日期</td>
+      <td>链接是别人递来的，不能直接信；任何一步不对就统一提示「这封信没寄到」，给出去信箱、回门厅的出口</td>
+    </tr>
+    <tr>
+      <td>保存</td>
+      <td>打开默认只看不存；点「保存到我的信箱」才写入本机信箱；正文、收件人、落款、写信日、开封日全同即判重，只存一次</td>
+      <td>收信人有权不存；重复点或刷新后再存，也不会多出一封</td>
+    </tr>
+    <tr>
+      <td>锁时间</td>
+      <td>选「盲封」分享：到期前点信封只闪提示还要等几天，不弹确认、不露预览，存进信箱仍锁到那天；普通信到期前可确认提前拆一次，存进信箱仍按原定日期</td>
+      <td>把「什么时候能拆」的选择权交给写信人，也给收信人留一次例外</td>
+    </tr>
+    <tr>
+      <td>兜底</td>
+      <td>缺链接、链接坏、已保存分开提示；保存后地址改为 ?saved=1；链接过长或正文超限时提示可能发不全，引导直接复制正文</td>
+      <td>坏链接不白屏；超长信不至于不声不响地发丢</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="sec-2-3-2">2.3.2 局限与下一步</h2>
+
+<p>纯前端决定了时间锁只在页面这一层：正文压缩在链接里，拿到链接的人技术上能解出原文；本机时间也可以被修改。它的价值不在「绝对打不开」，而在把约定做成默认流程：盲封不弹确认、不露预览、存进信箱继续锁着。要变成硬约束，需要把信加密存在服务端、由服务端校时、到期才下发正文，这是下一步的迭代方向。</p>
+
+<h1 id="chapter-5">五、测试与验证</h1>
+
+<h2 id="sec-5-3">5.3 问题修复记录</h2>
+
+<table class="data">
+  <caption>表 5-3 关键问题修复记录</caption>
+  <thead>
+    <tr>
+      <th style="width:22%">问题</th>
+      <th style="width:24%">原因分析</th>
+      <th style="width:40%">修复方法</th>
+      <th style="width:14%; text-align:center;">复测结果</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>拖动星星想换位置，松手却把信拆开了</td>
+      <td>拖动和点击共用一套判断，松手就当作点开</td>
+      <td>位移超过 6 像素算拖动，不触发拆信；拖动只挪位置，不改原开封日</td>
+      <td class="col-check">通过</td>
+    </tr>
+    <tr>
+      <td>未到期的信，卡片背面提前露出正文</td>
+      <td>拆信前的预览区直接填了全文</td>
+      <td>可拆时只写“点一下，拆开这封信”，未到期按原提示；正文只在拆信动画后出现</td>
+      <td class="col-check">通过</td>
+    </tr>
+    <tr>
+      <td>盲封信没到期，信封里仍露出正文前 3 行</td>
+      <td>预览区没有判断这封信是不是盲封</td>
+      <td>未到期时不填预览，只闪一下提示；到期后恢复正常显示</td>
+      <td class="col-check">通过</td>
+    </tr>
+    <tr>
+      <td>手机上读信页两个按钮掉到屏幕外</td>
+      <td>信封占着顶部，长信把按钮顶到信纸下方</td>
+      <td>拆信后信封收回，按钮移到信纸下方左右分列，长信在纸内滚动；桌面与手机均通过</td>
+      <td class="col-check">通过</td>
+    </tr>
+    <tr>
+      <td>保存信件后刷新读信页，误提示“没寄到”</td>
+      <td>地址栏没有留下“已保存”状态，刷新时被当成坏链接</td>
+      <td>保存后地址改为 ?saved=1，并把没带链接、链接损坏、已保存三种情况分开提示</td>
+      <td class="col-check">通过</td>
+    </tr>
+  </tbody>
+</table>
+
+<h1 id="chapter-6">六、成果展示</h1>
+
+<h2 id="sec-6-1">6.1 成果清单</h2>
+
+<table class="data">
+  <caption>表 6-1 最终成果与访问方式</caption>
+  <thead>
+    <tr>
+      <th style="width:20%">成果</th>
+      <th style="width:44%">内容说明</th>
+      <th style="width:36%">访问方式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>线上体验地址</td>
+      <td>门厅、写信、信箱（列表与星图）、读信页完整流程</td>
+      <td>浏览器打开 https://【待填：线上域名】/home.html</td>
+    </tr>
+    <tr>
+      <td>时间锁分享</td>
+      <td>整封信压进分享链接，打开后还原原文和信纸；未到期不能拆，盲封到期前不露正文</td>
+      <td>写信投递后复制链接，新标签打开；可保存到本机信箱，重复保存自动去重</td>
+    </tr>
+    <tr>
+      <td>星图视图</td>
+      <td>每封信变成夜空一颗星，按开封日排布；到期亮、未到期暗，寄出粉、收到紫</td>
+      <td>信箱右上角日月开关切换；可拖空白平移、拖星挪位、滚轮或双指缩放，点星拆信</td>
+    </tr>
+    <tr>
+      <td>本地运行</td>
+      <td>源文件在 D:\信条\，执行 python -m http.server 8000</td>
+      <td>浏览器打开 http://localhost:8000/home.html；分享链接需 localhost 或线上</td>
+    </tr>
+    <tr>
+      <td>测试材料</td>
+      <td>附件 1 录屏：写信→投递→拆信→切星图→分享→新标签读信→保存；附件 2 下方 3 张关键截图</td>
+      <td>录屏建议 1–2 分钟；截图原始文件位于 _截图/ 目录</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="sec-6-2">6.2 成果说明</h2>
+
+<p class="figure"><img src="D:/信条/output/20261220-report-23-56/assets/star-map.png" alt="星云星图总览" width="560"></p>
+<p class="figure-caption">图 6-1 星云星图：信箱里的每封信化作深空一颗星，落在星云背景上，按开封日排开。到期星发亮呼吸，未到期星压暗并标出等待天数，盲封单独标注，今天用竖线标出。支持拖动平移、挪星、缩放和点星拆信。</p>
+
+<p class="figure"><img src="D:/信条/output/20261220-report-23-56/assets/burn-paper.png" alt="像素烧纸效果" width="500"></p>
+<p class="figure-caption">图 6-2 像素烧纸：“说完，撕掉”的烧纸效果。火苗沿纸张自下而上逐格吞掉文字，边缘留下焦黑与火星，纸和字保持原来的像素样式，写完的内容随之消散。</p>
+
+<p class="figure"><img src="D:/信条/output/20261220-report-23-56/assets/tear-paper.png" alt="撕纸效果" width="440"></p>
+<p class="figure-caption">图 6-3 撕纸效果：按住光标划过，纸张沿轨迹裂开成上下两截，裂口呈像素锯齿状；写完的信就此一撕两段，呼应“说完，撕掉”的收束仪式。</p>
+
+</body>
+</html>

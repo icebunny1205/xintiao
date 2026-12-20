@@ -348,6 +348,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.lg-garden-emo {
+  flex: none;
+  font-size: 11px;
+  padding: 0 4px;
+}
 .lg-garden-at {
   flex: none;
   font-size: 11px;
@@ -401,6 +406,235 @@
   font-size: 12px;
   line-height: 1.8;
   color: #9b8397;
+}
+
+/* ---------- 花房：预览页那套界面接进真实弹窗 ---------- */
+/* 花房卡片比种子卡片宽，放得下花架与 AI 试玩 */
+.lg-garden-card { width: min(680px, 100%); padding: 22px 22px 16px; }
+.lg-garden-card .lg-title { margin-bottom: 4px; }
+.lg-garden-sub { margin-bottom: 10px; }
+
+/* 情绪—花色图例 */
+.lg-garden-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px 12px;
+  margin: 0 0 14px;
+  padding: 9px 8px;
+  border: 2px dashed #d9c2cf;
+  border-radius: 3px;
+  background: #fffaf5;
+}
+.lg-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--lg-ink);
+}
+.lg-legend-dot {
+  width: 11px;
+  height: 11px;
+  display: inline-block;
+  box-shadow: inset -2px -2px 0 rgba(0, 0, 0, .22);
+}
+
+/* 花架：Plants 网格，一株一盆 */
+.lg-garden-room {
+  position: relative;
+  border: 3px solid var(--lg-plum);
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(255, 248, 231, .5), rgba(255, 248, 231, .15));
+  box-shadow: 4px 4px 0 rgba(158, 33, 72, .38);
+  padding: 14px 12px 18px;
+  margin-bottom: 16px;
+}
+.lg-garden-room-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px dashed #e6cdd9;
+}
+.lg-garden-room-title {
+  font-size: 14px;
+  color: var(--lg-plum);
+  letter-spacing: 1px;
+  text-align: left;
+}
+.lg-garden-room-title small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0;
+  color: #a18c9b;
+  margin-top: 3px;
+}
+.lg-garden-room-count { font-size: 11px; color: #9e2148; }
+.lg-garden-plants {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px 8px;
+  margin-bottom: 10px;
+}
+.lg-garden-plants[hidden] { display: none; }
+.lg-plant {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--lg-font);
+  color: var(--lg-plum);
+  cursor: pointer;
+  transition: transform .16s ease;
+}
+.lg-plant:hover { transform: translateY(-3px); }
+.lg-plant:focus-visible { outline: 3px solid #9e2148; outline-offset: 4px; }
+.lg-plant-art {
+  display: block;
+  width: 100%;
+  max-width: 92px;
+  height: 104px;
+  animation: lg-plant-bob 5s ease-in-out infinite;
+}
+.lg-plant:nth-child(2n) .lg-plant-art { animation-delay: -1.4s; }
+.lg-plant:nth-child(3n) .lg-plant-art { animation-delay: -2.7s; }
+@keyframes lg-plant-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+.lg-full { display: block; width: 100%; height: 100%; }
+.lg-plant-name { font-size: 12px; line-height: 1.4; }
+.lg-plant-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: 10px;
+  color: #a18c9b;
+}
+.lg-plant-badge {
+  display: inline-block;
+  font-size: 9px;
+  padding: 0 4px;
+  border: 1px solid rgba(0, 0, 0, .18);
+  border-radius: 2px;
+  color: #2a1b3d;
+}
+/* 花架下沿的木层板 */
+.lg-garden-room::after {
+  content: "";
+  display: block;
+  height: 12px;
+  margin-top: -6px;
+  background: repeating-linear-gradient(90deg, #7c5a4a 0 6px, #6d4d40 6px 12px);
+  border: 2px solid #4a332a;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .2);
+}
+
+/* AI 试玩台 */
+.lg-ai {
+  border: 3px solid var(--lg-plum);
+  border-radius: 3px;
+  background: #fffaf5;
+  box-shadow: 4px 4px 0 #c95b8a;
+  padding: 13px 14px 12px;
+  text-align: left;
+}
+.lg-ai-title {
+  margin: 0 0 3px;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 1px;
+  color: var(--lg-plum);
+}
+.lg-ai-hint {
+  margin: 0 0 10px;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--lg-ink);
+}
+.lg-ai-row { display: flex; gap: 7px; flex-wrap: wrap; }
+.lg-ai-input {
+  flex: 1;
+  min-width: 180px;
+  padding: 8px 9px;
+  box-sizing: border-box;
+  border: 2px solid var(--lg-edge);
+  border-radius: 2px;
+  background: #fffdf8;
+  color: var(--lg-plum);
+  font: 13px/1.6 var(--lg-font);
+}
+.lg-ai-input::placeholder { color: #b3a2bc; }
+.lg-ai-input:focus-visible { outline: 3px solid #9e2148; outline-offset: 1px; }
+.lg-ai-btn {
+  flex: none;
+  padding: 8px 12px;
+  border: 2px solid var(--lg-plum);
+  border-radius: 2px;
+  background: #f7b4cc;
+  color: var(--lg-plum);
+  box-shadow: 2px 2px 0 #c95b8a;
+  font: 12px/1.6 var(--lg-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lg-ai-btn:hover { background: #ffd0e0; }
+.lg-ai-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #c95b8a; }
+.lg-ai-btn:focus-visible { outline: 3px solid #9e2148; outline-offset: 2px; }
+.lg-ai-out {
+  margin-top: 10px;
+  min-height: 62px;
+  padding: 9px 10px;
+  border: 2px dashed #d9c2cf;
+  border-radius: 3px;
+  background: #fffdf8;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--lg-plum);
+}
+.lg-ai-think { color: #9e2148; }
+.lg-ai-result { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+.lg-ai-mini { width: 46px; height: 46px; flex: none; }
+.lg-ai-mini .lg-mini { display: block; width: 100%; height: 100%; }
+.lg-ai-result b { color: #9e2148; font-weight: 400; }
+.lg-ai-why { font-size: 11px; color: var(--lg-ink); }
+
+/* 点花详情弹窗 */
+.lg-detail-mask { z-index: 90; }
+.lg-detail-card { width: min(360px, 100%); }
+.lg-detail-art { width: 150px; height: 170px; margin: 4px auto 8px; }
+.lg-detail-art .lg-full { display: block; width: 100%; height: 100%; }
+.lg-detail-reason {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--lg-ink);
+  text-align: left;
+}
+.lg-detail-reason b { color: #9e2148; font-weight: 400; }
+.lg-detail-quote {
+  margin: 0;
+  padding: 9px 11px;
+  border-left: 3px solid #f7b4cc;
+  background: #fffaf5;
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--lg-plum);
+  text-align: left;
+}
+.lg-detail-del {
+  display: block;
+  margin: 14px auto 0;
 }
 
 .lg-tip {
@@ -474,6 +708,13 @@
   .lg-big { min-height: 104px; }
   .lg-big .lg-jar { width: 120px; }
   .tear-letgo .lg-jar { width: clamp(99px, 17.25vh, 129px); }
+  .lg-garden-card { padding: 18px 12px 12px; }
+  .lg-garden-plants { grid-template-columns: repeat(2, 1fr); gap: 14px 8px; }
+  .lg-plant-art { height: 96px; }
+  .lg-garden-room { padding: 12px 10px 16px; }
+  .lg-ai { padding: 11px 10px 10px; }
+  .lg-ai-input { min-width: 140px; }
+  .lg-detail-art { width: 130px; height: 148px; }
 }
 
 /* 屏幕较矮时罐子略收一点并贴近底部，纸条仍然保持正居中 */

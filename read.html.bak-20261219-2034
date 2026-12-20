@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一封信 · 信条</title>
+<link rel="preload" href="fonts/ark-12px-zh.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* 只属于分享读信页的几条样式，不动 B 的 style.css */
+  .read-err { max-width: 640px; padding: 40px 24px; }
+  .read-err h1 { margin: 0 0 16px; font-size: 36px; font-weight: normal; line-height: 1.4; color: var(--ink); }
+  .read-err p { margin: 0 0 24px; font-size: 12px; line-height: 1.8; color: var(--ink-soft); }
+  .read-err-actions { display: flex; flex-wrap: wrap; gap: 16px; }
+  .read-err a.btn-plain,
+  .read-err a.btn-primary {
+    display: inline-flex;
+    text-decoration: none;
+    font-size: 12px;
+    min-height: 44px;
+    padding: 8px 16px;
+  }
+
+  /* 信纸末尾：分享来源说明 + 两个动作。信纸里原来没有这块 */
+  .read-share { margin-top: 24px; padding-top: 16px; border-top: 4px solid #FBDCE7; }
+  .read-share-note { margin: 0 0 16px; font-size: 12px; line-height: 1.8; color: #AB5870; }
+  .read-share-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+  .read-share-actions .btn-primary,
+  .read-share-actions .btn-plain { font-size: 12px; min-height: 44px; padding: 8px 16px; }
+  .read-share-actions button:disabled { opacity: .55; cursor: default; }
+  .read-msg { margin: 12px 0 0; font-size: 12px; line-height: 1.8; color: #CA3064; }
+  .read-msg[hidden] { display: none; }
+
+  /* 12/17：提前拆确认框里的提示词——把「由收信人自己决定」点明 */
+  .env-confirm-tip { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: #AB5870; }
+  /* v7 盲封：未到期点信封时，把「要等到哪天」闪一下，不弹提前拆确认 */
+  .env-hint.is-flash { animation: blind-hint-flash .5s steps(2, end) 2; }
+  @keyframes blind-hint-flash { 50% { opacity: .3; } }
+
+  /* 提前拆确认出现时：把信封下的提示收起来，只留信封 + 确认框 */
+  .env-mask.is-confirming .env-hint { display: none; }
+
+  /* 12/15h 分享读信页：信封与信箱同款图片底图；拆开后整封信在信封下方的信纸里完整可读。
+     覆盖 style.css 里「信纸文字嵌进信封卡片」的规则（那份只给信箱弹层用）。 */
+  body.page-read .env-paper-wrap {
+    position: static;
+    left: auto;
+    top: auto;
+    width: min(480px, 88vw);
+    height: auto;
+    clip-path: none;
+    display: none;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: auto;
+    transition: none;
+  }
+  body.page-read .env-mask.is-open .env-paper-wrap {
+    display: block;
+    opacity: 1;
+    visibility: visible;
+    /* 12/16：信封里的信纸卡滑出后，整封信任在下方丝滑升起（ease-out，与 .env-paper-rise 同一曲线） */
+    animation: read-paper-in 520ms cubic-bezier(0.25, 1, 0.5, 1) 240ms both;
+  }
+  @keyframes read-paper-in {
+    0%   { opacity: 0; transform: translateY(28px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  body.page-read .env-paper {
+    position: relative;
+    inset: auto;
+    /* 竖版锁比例：纸 = 底图同比例（864:1184），信再短图案也不会被拉扁 */
+    width: min(100%, 440px);
+    margin: 0 auto;
+    aspect-ratio: 864 / 1184;
+    height: auto;
+    max-height: 72vh;
+    overflow: auto;
+    /* 安全区随纸宽缩放：上 15% / 左右 12% / 下 16%，四款装饰都不压字 */
+    padding: 15% 12% 16%;
+    /* 纵向 flex：落款压到安全区底边，与信箱拆信纸同一版式 */
+    display: flex;
+    flex-direction: column;
+    background: #FEF0F4;
+    border: 2px solid rgba(73, 59, 96, .42);
+    box-shadow: 4px 4px 0 rgba(73, 59, 96, .18);
+  }
+  /* 12/17：拆开后随机一款像素信纸底图。装饰只存在于背景层——背景永远
+     画在文字之下，天然不挡点击、不会盖字（无需单独的装饰 DOM 层）；
+     文字层统一 position:relative + z-index:5，保证永远压在装饰之上。
+     JS 在 doOpen() 里按信件字段稳定选一款写入 --paper-img。 */
+  body.page-read .env-paper.has-paper-img {
+    background-color: #FEF0F4;
+    background-image: var(--paper-img);
+    background-repeat: no-repeat;
+    /* 纸已锁定底图比例：整张 100% 铺进去，四角图案完整可见、不再裁切 */
+    background-position: center;
+    background-size: 100% 100%;
+  }
+  body.page-read .env-letter-to {
+    position: relative;       /* 文字层压在背景装饰之上 */
+    z-index: 5;
+    display: block;
+    margin: 0;
+    padding-bottom: 12px;
+    font-size: 24px;          /* 顶部称呼适当放大，仍是 Ark Pixel 原生档 */
+    line-height: 32px;
+    overflow-wrap: anywhere;
+    color: var(--letter-ink, #7A2F45);   /* v5：写信人选定的字色，默认酒红 */
+    border-bottom: 2px solid rgba(73, 59, 96, .24);
+  }
+  body.page-read .env-letter-sign {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;    /* 落款和日期同一条基线 */
+    gap: 16px;
+    margin: 12px 0 0;
+    margin-top: auto;         /* 纸已锁比例：落款推到纸底边，不跟正文留半截 */
+    padding-top: 12px;
+    font-size: 12px;
+    color: var(--letter-ink-soft, #BE90A4);  /* 同字色但混白降一档对比，完整可读 */
+    border-top: 2px solid rgba(250, 220, 231, .8);
+  }
+  body.page-read .env-letter-body {
+    position: relative;
+    z-index: 5;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding-top: 16px;
+    overflow: visible;
+    font-size: 12px;          /* Ark Pixel 12px 原生档，硬边不发虚 */
+    line-height: 20px;
+    color: var(--letter-ink, #7A2F45);
+  }
+  body.page-read .env-line {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  /* 空行不再占一行字高：压成 12px 的固定段距 */
+  body.page-read .env-line.env-blank {
+    height: 12px;
+    font-size: 0;
+    line-height: 12px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body.page-read .env-mask.is-open .env-paper-wrap { animation: none; }
+  }
+
+  /* 打开底图的信纸卡预览：位置 / 裁切与信箱页的 .env-paper-wrap 同一套百分比 */
+  .env-peek {
+    position: absolute;
+    left: 29.59%;
+    top: 25.06%;
+    width: 40.97%;
+    height: 28.65%;
+    z-index: 3;
+    opacity: 0;
+    visibility: hidden;
+    clip-path: polygon(0 0, 100% 0, 100% 56%, 50% 98%, 0 56%);
+    pointer-events: none;
+    transition: opacity 160ms steps(2, end), visibility 0s linear 160ms;
+  }
+  .env-mask.is-open .env-peek {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 160ms steps(2, end) 100ms, visibility 0s;
+  }
+  .env-peek-body {
+    width: 63%;
+    height: 42px;
+    margin: 0 0 0 16.5%;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 14px;
+    color: #961937;
+  }
+  body.page-read .env-peek-body .env-line {
+    display: block;
+    opacity: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  body.page-read .env-mask.is-open .env-peek-body .env-line {
+    animation: env-fade-up 220ms steps(3, end) forwards;
+  }
+  .t-reduce .env-peek { transition: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .env-peek { transition: none; }
+    .env-mask.is-open .env-peek { opacity: 1; visibility: visible; }
+    body.page-read .env-peek-body .env-line { opacity: 1 !important; transform: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body class="page-read">
+
+<nav class="nav" id="site-nav">
+  <button class="back-btn" type="button" aria-label="返回">
+    <svg viewBox="0 0 21 21" aria-hidden="true" focusable="false" shape-rendering="crispEdges" fill="currentColor">
+      <path d="M9 0h3v1h-3z M8 1h4v1h-4z M7 2h5v1h-5z M6 3h6v1h-6z M5 4h6v1h-6z M4 5h6v1h-6z M3 6h6v1h-6z M2 7h5v1h-5z M1 8h19v1h-19z M0 9h21v3h-21z M1 12h19v1h-19z M2 13h5v1h-5z M3 14h6v1h-6z M4 15h6v1h-6z M5 16h6v1h-6z M6 17h6v1h-6z M7 18h5v1h-5z M8 19h4v1h-4z M9 20h3v1h-3z"/>
+    </svg>
+  </button>
+  <a class="nav-link" href="home.html">门厅</a>
+  <a class="nav-link" href="mailbox.html">信箱</a>
+</nav>
+
+<!-- 没带链接 / 链接坏了 / 刚保存过：三种情况分开说，都给「去信箱」和「回门厅」两个出口 -->
+<main class="read-err" id="read-error" hidden>
+  <h1 id="read-err-title">这封信没寄到</h1>
+  <p id="read-err-desc">链接不完整或已损坏，请让发信人重新分享一次。</p>
+  <div class="read-err-actions">
+    <a class="btn-primary" id="read-err-mailbox" href="mailbox.html">去信箱看看</a>
+    <a class="btn-plain" id="read-err-home" href="home.html">回门厅</a>
+  </div>
+</main>
+
+<!-- 拆信层：复用 mailbox.html 那套信封 + 信纸抽出动效（样式都在 style.css） -->
+<div id="env-mask" class="env-mask" role="dialog" aria-modal="true" aria-label="分享的信" hidden>
+  <canvas id="env-hearts" class="env-hearts" aria-hidden="true"></canvas>
+  <div class="env-stage" id="env-stage">
+    <div class="env is-locked" id="env" role="button" tabindex="0" aria-label="信封">
+      <!-- 12/15h：与信箱同款图片底图（闭合 / 打开）；原图写死的字已擦掉，标题日期走动态绑定 -->
+      <img class="env-art env-art--closed" src="img/env-envelope-closed.webp" alt="" width="960" height="668" draggable="false">
+
+      <!-- 12/16 打开态三层（同信箱页）：后层底图 → 信纸抽出层（卡纸贴图 + 前 3 行动态预览，向上滑出）→ 前袋层底图 -->
+      <div class="env-open">
+        <img class="env-art env-open-back" src="img/env-open-back.webp" alt="" width="960" height="668" draggable="false">
+
+        <div class="env-paper-slot">
+          <div class="env-paper-rise">
+            <img class="env-card-art" src="img/env-card-open.webp" alt="" width="411" height="226" draggable="false">
+            <!-- 打开底图露出的信纸卡里，只放小爱心 + 前 3 行动态正文预览；整封信在下方信纸面板里 -->
+            <div class="env-peek" aria-hidden="true">
+              <i class="env-card-heart"></i>
+              <div class="env-peek-body" id="env-peek-body"></div>
+            </div>
+          </div>
+        </div>
+
+        <img class="env-art env-open-front" src="img/env-open-front.webp" alt="" width="960" height="668" draggable="false">
+      </div>
+
+      <div class="env-overlay">
+        <div class="env-title-line">
+          <i class="env-heart env-heart--title" aria-hidden="true"></i>
+          <span class="env-to" id="env-to"></span>
+          <i class="env-heart env-heart--title" aria-hidden="true"></i>
+        </div>
+        <div class="env-post">
+          <i class="env-heart env-heart--date" aria-hidden="true"></i>
+          <span class="env-date-num"><b id="env-year"></b><i class="env-date-dot" aria-hidden="true"></i><b id="env-md"></b></span>
+          <i class="env-heart env-heart--date" aria-hidden="true"></i>
+        </div>
+        <span class="env-when" id="env-when" hidden></span>
+      </div>
+    </div>
+
+    <p class="env-hint" id="env-hint">点信封拆开</p>
+
+    <!-- 未到期想提前拆：先确认一次（复用 style.css 的 .env-confirm） -->
+    <div class="env-confirm" id="env-confirm" role="alertdialog" aria-modal="true" aria-labelledby="env-confirm-title" aria-describedby="env-warn env-confirm-tip" hidden>
+      <h3 id="env-confirm-title">还没到日子，现在拆吗？</h3>
+      <p class="env-warn" id="env-warn"></p>
+      <p class="env-confirm-tip">这是发信人分享给你的信，要不要提前拆，由你决定。</p>
+      <div class="env-confirm-actions">
+        <button class="btn-plain" type="button" id="env-confirm-cancel">先留着</button>
+        <button class="btn-primary" type="button" id="env-confirm-ok">确定拆开</button>
+      </div>
+    </div>
+
+    <div class="env-paper-wrap" id="env-paper-wrap">
+      <article class="env-paper" id="env-paper" tabindex="-1" aria-label="信纸">
+        <p class="env-letter-to" id="env-letter-to"></p>
+        <div class="env-letter-body" id="env-letter-body"></div>
+        <p class="env-letter-sign"><span id="env-letter-sign"></span><span id="env-letter-date"></span></p>
+
+        <div class="read-share">
+          <p class="read-share-note" id="read-note"></p>
+          <div class="read-share-actions">
+            <button class="btn-plain" type="button" id="btn-skip">只看不存</button>
+            <button class="btn-primary" type="button" id="btn-save">保存到我的信箱</button>
+          </div>
+          <p class="read-msg" id="read-msg" hidden></p>
+        </div>
+      </article>
+    </div>
+
+    <p class="env-letter-hint">点空白处 或 按 Esc 收起</p>
+  </div>
+</div>
+
+<script src="store.js"></script>
+<script src="sound.js"></script>
+<script src="lib/lz-string.min.js"></script>
+<script src="share.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var siteNav = document.getElementById('site-nav');
+  var envPaper = document.getElementById('env-paper');
+  var errEl = document.getElementById('read-error');
+  var errTitle = document.getElementById('read-err-title');
+  var errDesc = document.getElementById('read-err-desc');
+  var errMailbox = document.getElementById('read-err-mailbox');
+  var envMask = document.getElementById('env-mask');
+  var envStage = document.getElementById('env-stage');
+  var env = document.getElementById('env');
+  var envTo = document.getElementById('env-to');
+  var envWhen = document.getElementById('env-when');
+  var envYear = document.getElementById('env-year');
+  var envMd = document.getElementById('env-md');
+  var envHint = document.getElementById('env-hint');
+  var envConfirm = document.getElementById('env-confirm');
+  var envWarn = document.getElementById('env-warn');
+  var envConfirmCancel = document.getElementById('env-confirm-cancel');
+  var envConfirmOk = document.getElementById('env-confirm-ok');
+  var envLetterTo = document.getElementById('env-letter-to');
+  var envLetterBody = document.getElementById('env-letter-body');
+  var envLetterSign = document.getElementById('env-letter-sign');
+  var envLetterDate = document.getElementById('env-letter-date');
+  var msgEl = document.getElementById('read-msg');
+  var btnSave = document.getElementById('btn-save');
+  var btnSkip = document.getElementById('btn-skip');
+
+  /* ---------- 弹层焦点约束：打开时背后导航 inert，Tab 只在当前层里绕 ---------- */
+  var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function isShown(el) {
+    if (!el || el.hidden || el.closest('[hidden]')) { return false; }
+    var cs = window.getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden' && el.getClientRects().length > 0;
+  }
+
+  function focusablesIn(root) {
+    var nodes = root.querySelectorAll(FOCUSABLE);
+    var out = [];
+    for (var i = 0; i < nodes.length; i++) {
+      if (isShown(nodes[i])) { out.push(nodes[i]); }
+    }
+    return out;
+  }
+
+  /* 当前该被圈住的一层：提前拆确认 > 整个拆信层 */
+  function topLayer() {
+    if (envMask.hidden) { return null; }
+    if (!envConfirm.hidden) { return envConfirm; }
+    return envMask;
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') { return; }
+    var root = topLayer();
+    if (!root) { return; }
+    var items = focusablesIn(root);
+    if (!items.length) { e.preventDefault(); return; }
+    var first = items[0];
+    var last = items[items.length - 1];
+    var active = document.activeElement;
+    var idx = items.indexOf(active);
+    if (idx === -1) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+      return;
+    }
+    if (e.shiftKey && active === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+
+  /* ---------- 没带链接 / 链接坏了 / 刚保存过：分开说，别让人以为信丢了 ---------- */
+  function showNoLetter(kind) {
+    if (kind === 'saved') {
+      errTitle.textContent = '这封信已存入你的信箱';
+      errDesc.textContent = '刚才那封信已经好好躺在你的信箱里了，可以回信箱等它到期再拆。';
+      errMailbox.textContent = '去信箱看看';
+    } else if (kind === 'bad') {
+      errTitle.textContent = '这封信没寄到';
+      errDesc.textContent = '链接不完整或已损坏，可能被聊天软件截断了。请让发信人重新分享一次。';
+      errMailbox.textContent = '先看看我的信箱';
+    } else {
+      errTitle.textContent = '这一页要带着分享链接才能读信';
+      errDesc.textContent = '你是直接打开这一页的吗？如果刚才保存过那封信，它已经在你的信箱里了。';
+      errMailbox.textContent = '去信箱看看';
+    }
+    errEl.hidden = false;
+  }
+
+  var searchParams = new URLSearchParams(location.search);
+  var data = Share.readSharedLetter();
+  if (!data) {
+    showNoLetter(searchParams.get('saved') === '1' ? 'saved'
+      : (searchParams.has('letter') ? 'bad' : 'none'));
+    return;
+  }
+
+  /* ---------- 像素爱心飘落（和 mailbox.html 同一套节奏） ---------- */
+  var heartCanvas = document.getElementById('env-hearts');
+  var heartCtx = heartCanvas.getContext('2d');
+  var heartRaf = null;
+  var heartTimer = null;
+  var hearts = [];
+  var heartW = 0;
+  var heartH = 0;
+  var heartSprites = null;
+  var heartReduced = !!window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var HEART_PIXELS = [
+    '011000110',
+    '111101111',
+    '111111111',
+    '111111111',
+    '011111110',
+    '001111100',
+    '000111000',
+    '000010000'
+  ];
+  var HEART_COLORS = ['#FEF0F4', '#FBDCE7', '#F5BFD3', '#EFA0B8', '#E1628D'];
+
+  function buildHeartSprites() {
+    if (heartSprites) { return; }
+    heartSprites = HEART_COLORS.map(function (color) {
+      var c = document.createElement('canvas');
+      c.width = 9;
+      c.height = 8;
+      var cx = c.getContext('2d');
+      cx.fillStyle = color;
+      for (var y = 0; y < HEART_PIXELS.length; y++) {
+        for (var x = 0; x < 9; x++) {
+          if (HEART_PIXELS[y].charAt(x) === '1') { cx.fillRect(x, y, 1, 1); }
+        }
+      }
+      return c;
+    });
+  }
+
+  function sizeHeartCanvas() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    heartW = window.innerWidth;
+    heartH = window.innerHeight;
+    heartCanvas.width = Math.floor(heartW * dpr);
+    heartCanvas.height = Math.floor(heartH * dpr);
+    heartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    heartCtx.imageSmoothingEnabled = false;
+  }
+
+  function makeHeart() {
+    var scale = 1 + Math.floor(Math.random() * 3);
+    return {
+      x: Math.random() * Math.max(1, heartW - 27),
+      y: -40 - Math.random() * 90,
+      size: 9 * scale,
+      vy: 0.55 + Math.random() * 1.1,
+      sway: Math.random() * Math.PI * 2,
+      swaySpd: 0.012 + Math.random() * 0.02,
+      alpha: 0.5 + Math.random() * 0.45,
+      colorIdx: Math.floor(Math.random() * HEART_COLORS.length)
+    };
+  }
+
+  function heartLoop() {
+    heartCtx.clearRect(0, 0, heartW, heartH);
+    heartCtx.imageSmoothingEnabled = false;
+
+    if (hearts.length < 34 && Math.random() < 0.28) {
+      hearts.push(makeHeart());
+    }
+
+    for (var i = hearts.length - 1; i >= 0; i--) {
+      var h = hearts[i];
+      h.sway += h.swaySpd;
+      h.x += Math.sin(h.sway) * 0.5;
+      h.y += h.vy;
+
+      if (h.y > heartH + 40) { hearts.splice(i, 1); continue; }
+
+      var alpha = h.alpha;
+      if (h.y > heartH - 70) { alpha *= Math.max(0, (heartH - h.y) / 70); }
+      heartCtx.globalAlpha = alpha;
+      heartCtx.drawImage(
+        heartSprites[h.colorIdx],
+        Math.round(h.x),
+        Math.round(h.y),
+        h.size,
+        Math.round(h.size * 8 / 9)
+      );
+    }
+    heartCtx.globalAlpha = 1;
+    heartRaf = requestAnimationFrame(heartLoop);
+  }
+
+  function startHearts() {
+    if (heartReduced) { return; }
+    buildHeartSprites();
+    sizeHeartCanvas();
+    hearts = [];
+    for (var i = 0; i < 10; i++) {
+      var h = makeHeart();
+      h.y = Math.random() * heartH * 0.45;
+      hearts.push(h);
+    }
+    if (!heartRaf) { heartRaf = requestAnimationFrame(heartLoop); }
+  }
+
+  function stopHearts() {
+    if (heartTimer) { clearTimeout(heartTimer); heartTimer = null; }
+    if (heartRaf) { cancelAnimationFrame(heartRaf); heartRaf = null; }
+    hearts = [];
+    if (heartW > 0) { heartCtx.clearRect(0, 0, heartW, heartH); }
+  }
+
+  /* ---------- 日期显示 ---------- */
+  function fmtCnDate(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    if (!m) { return s || ''; }
+    return m[1] + ' 年 ' + Number(m[2]) + ' 月 ' + Number(m[3]) + ' 日';
+  }
+
+  function fmtMd(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    return m ? (m[2] + '·' + m[3]) : (s || '');
+  }
+
+  /* ---------- 到期判断：和信箱同一套，只比年月日 ---------- */
+  function daysLeftUntil(s) {
+    var p = String(s || '').split('-').map(Number);
+    var target = new Date(p[0], p[1] - 1, p[2]);
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.round((target - today) / 86400000);
+  }
+
+  var daysLeft = daysLeftUntil(data.openAt);
+  var isLocked = daysLeft > 0;
+  /* v7 盲封：没到期时连「提前拆」确认都不给，只提示开封日；到期后所有限制自动解除 */
+  var isBlind = data.mode === 'blind';
+  var blindLocked = isBlind && isLocked;
+
+  /* ---------- 把链接里的信填进信封与信纸 ---------- */
+  var toName = data.to || '未来的自己';
+
+  envTo.textContent = toName;
+  envWhen.textContent = data.openAt + ' 开封';
+  envYear.textContent = data.openAt.split('-')[0] || '';
+  envMd.textContent = fmtMd(data.openAt);
+  env.setAttribute('aria-label', '信封，收信人 ' + toName + '，' + data.openAt + ' 开封'
+    + (blindLocked ? '，盲封，到期前不能拆' : ''));
+
+  envHint.textContent = blindLocked
+    ? ('这封是盲封，要等到 ' + data.openAt + '（还有 ' + daysLeft + ' 天）才能拆')
+    : (isLocked
+      ? ('原定 ' + data.openAt + ' 开封，还要等 ' + daysLeft + ' 天；点信封可以提前拆')
+      : '这封信到期了，点信封拆开');
+  envWarn.textContent = '原定 ' + data.openAt + ' 开封，还要等 ' + daysLeft
+    + ' 天。提前拆开只看这一次；存进信箱，它还是封到原定那天。';
+
+  envLetterTo.textContent = 'To ' + toName + '：';
+
+  /* 正文：按原换行拆成一行一个 span，拆开后逐行淡入上移（和 mailbox.html 一致；200ms 切底图后就开始） */
+  var lines = (data.text || '').split('\n');
+  var lastDelay = 420;
+  var peekBody = document.getElementById('env-peek-body');
+  for (var li = 0; li < lines.length; li++) {
+    var line = document.createElement('span');
+    if (lines[li] === '') {
+      line.className = 'env-line env-blank';   /* 空行 = 12px 段距，不吃一整行字高 */
+    } else {
+      line.className = 'env-line';
+      line.textContent = lines[li];
+    }
+    lastDelay = 420 + Math.min(li, 16) * 90;
+    line.style.animationDelay = lastDelay + 'ms';
+    envLetterBody.appendChild(line);
+    /* 信封里露出的信纸卡只预览前 3 行；v7：盲封未到期时一行都不露，否则正文提前泄露 */
+    if (peekBody && li < 3 && !blindLocked) {
+      var peekLine = line.cloneNode(true);
+      peekLine.style.animationDelay = (260 + li * 90) + 'ms';
+      peekBody.appendChild(peekLine);
+    }
+  }
+
+  envLetterSign.textContent = '落款人：' + (data.from || '我');
+  envLetterSign.parentNode.style.animationDelay = (lastDelay + 220) + 'ms';
+  envLetterDate.textContent = fmtCnDate(data.createdAt);
+
+  document.getElementById('read-note').textContent = isBlind
+    ? ('盲封 · 原定 ' + data.openAt + ' 开封；' + (blindLocked ? '到期前页面不会让你拆，' : '已到开封日，')
+      + '正文在链接里，但这不是加密')
+    : ('通过链接分享 · 原定 ' + data.openAt + ' 开封，提前拆开不会改掉这个日期');
+
+  /* ---------- 拆信 ---------- */
+  var opened = false;
+
+  /* 12/17 随机信纸底图：4 款像素纸。
+     v5：写信人封口前选定的款式存在信的 skin 字段里，带合法 skin 就用那款；
+     旧信 / 分享链接里没有 skin 时，按信件字段散选（FNV-1a 哈希而非 Math.random，
+     保证同一封信每次打开都是同一张纸，刷新也不换）。 */
+  var PAPER_SKINS = [
+    { key: '抹茶绿', src: 'img/信纸背景/web-信纸底-抹茶绿.png' },
+    { key: '薄荷青', src: 'img/信纸背景/web-信纸底-薄荷青.png' },
+    { key: '雾霾蓝', src: 'img/信纸背景/web-信纸底-雾霾蓝.png' },
+    { key: '雾蓝', src: 'img/信纸背景/web-信纸底-雾蓝.png' }
+  ];
+  function pickPaperSkin(letter) {
+    for (var i = 0; i < PAPER_SKINS.length; i++) {
+      if (letter.skin && letter.skin === PAPER_SKINS[i].key) { return PAPER_SKINS[i].src; }
+    }
+    var seed = String(letter.createdAt || '') + '|' + String(letter.to || '') + '|' + String(letter.text || '').slice(0, 120);
+    var h = 2166136261;                       /* FNV-1a：分布比 h*31 均匀 */
+    for (var j = 0; j < seed.length; j++) {
+      h ^= seed.charCodeAt(j);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return PAPER_SKINS[h % PAPER_SKINS.length].src;
+  }
+  if (envPaper) {
+    var skin = pickPaperSkin(data);
+    envPaper.style.setProperty('--paper-img', 'url("' + skin + '")');
+    envPaper.classList.add('has-paper-img');
+    /* v5 字色：信里带合法 ink 就用那色（落款色 = 同色混白 35% 降对比），没带走默认酒红 */
+    var inkHex = /^#[0-9a-fA-F]{6}$/.test(String(data.ink || '')) ? data.ink.toUpperCase() : '#7A2F45';
+    var ir = parseInt(inkHex.slice(1, 3), 16), ig = parseInt(inkHex.slice(3, 5), 16), ib = parseInt(inkHex.slice(5, 7), 16);
+    function mixWhite(v) { return Math.round(v + (255 - v) * .35); }
+    envPaper.style.setProperty('--letter-ink', inkHex);
+    envPaper.style.setProperty('--letter-ink-soft',
+      '#' + ((1 << 24) + (mixWhite(ir) << 16) + (mixWhite(ig) << 8) + mixWhite(ib)).toString(16).slice(1).toUpperCase());
+  }
+
+  function doOpen() {
+    if (opened) { return; }
+    opened = true;
+    envConfirm.hidden = true;
+    envMask.classList.remove('is-confirming');
+    env.classList.remove('is-locked');       /* 去掉后切到打开底图，信纸面板与正文随后出现 */
+    envMask.classList.add('is-open');
+
+    /* 拆开后信封不再是按钮、也不留在 Tab 顺序里；焦点交给信纸 */
+    env.removeAttribute('role');
+    env.removeAttribute('tabindex');
+    env.removeAttribute('aria-label');
+    if (envPaper) { envPaper.focus(); }
+
+    stopHearts();
+    heartTimer = setTimeout(function () {
+      heartTimer = null;
+      if (envMask.classList.contains('is-open')) { startHearts(); }
+    }, 480);
+  }
+
+  /* 未到期：点信封先问一次；到期：直接翻开 */
+  function showEarlyConfirm() {
+    if (opened) { return; }
+    envMask.classList.add('is-confirming');
+    envConfirm.hidden = false;
+    envConfirmCancel.focus();
+  }
+
+  function hideEarlyConfirm() {
+    envConfirm.hidden = true;
+    envMask.classList.remove('is-confirming');
+    env.focus();
+  }
+
+  /* v7 盲封未到期：只把「要等到哪天」闪一下，不弹提前拆确认；
+     到期后 blindLocked 为 false，走原来的直接拆开路径 */
+  function showBlindTip() {
+    envHint.textContent = '这封是盲封，要等到 ' + data.openAt + '（还有 ' + daysLeft + ' 天）才能拆';
+    envHint.classList.remove('is-flash');
+    void envHint.offsetWidth;   /* 强制重排，连点也能重播闪烁 */
+    envHint.classList.add('is-flash');
+  }
+
+  function requestOpen() {
+    if (opened) { return; }
+    if (blindLocked) { showBlindTip(); return; }
+    if (isLocked) { showEarlyConfirm(); } else { doOpen(); }
+  }
+
+  env.addEventListener('click', requestOpen);
+  env.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      requestOpen();
+    }
+  });
+
+  envConfirmCancel.addEventListener('click', hideEarlyConfirm);
+  envConfirmOk.addEventListener('click', doOpen);
+
+  /* 收起 = 离开这一页（只看不存） */
+  function leave() {
+    location.href = 'home.html';
+  }
+
+  envMask.addEventListener('click', function (e) {
+    if (e.target !== envMask && e.target !== envStage) { return; }
+    if (!envConfirm.hidden) { hideEarlyConfirm(); return; }
+    leave();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') { return; }
+    if (!envConfirm.hidden) { hideEarlyConfirm(); return; }
+    leave();
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (heartRaf) { cancelAnimationFrame(heartRaf); heartRaf = null; }
+    } else if (opened && envMask.classList.contains('is-open') && !heartRaf && !heartReduced) {
+      sizeHeartCanvas();
+      heartRaf = requestAnimationFrame(heartLoop);
+    }
+  });
+
+  window.addEventListener('resize', function () {
+    if (opened) { sizeHeartCanvas(); }
+  });
+
+  /* ---------- 保存到我的信箱 ---------- */
+  function showMsg(text) {
+    msgEl.textContent = text;
+    msgEl.hidden = false;
+  }
+
+  function stripQuery() {
+    /* 保存后把 ?letter= 换成 ?saved=1：刷新或重开时看到「已存入信箱」，不再落错误页，也不会重复导入 */
+    try { history.replaceState(null, '', location.pathname + '?saved=1'); } catch (e) { /* file:// 下可能不允许，忽略 */ }
+  }
+
+  function markSaved(text) {
+    btnSave.disabled = true;
+    btnSave.textContent = '已存入你的信箱';
+    btnSkip.textContent = '去信箱看看';
+    btnSkip.dataset.go = '1';
+    showMsg(text);
+    stripQuery();
+  }
+
+  if (Share.findDuplicate(data)) {
+    btnSave.disabled = true;
+    btnSave.textContent = '已在你的信箱里';
+    btnSkip.textContent = '去信箱看看';
+    btnSkip.dataset.go = '1';
+    showMsg('这封信已经在你的信箱里了，去信箱看看吧。');
+  }
+
+  btnSave.addEventListener('click', function () {
+    var res = Share.saveToMailbox(data);
+    if (res.ok) {
+      markSaved(isBlind
+        ? '已存入这台电脑的浏览器信箱。这封是盲封，到期前在信箱里也拆不开。'
+        : '已存入这台电脑的浏览器信箱，可以回信箱等它到期。');
+      return;
+    }
+    if (res.reason === 'duplicate') {
+      btnSave.disabled = true;
+      btnSave.textContent = '已在你的信箱里';
+      showMsg('这封信已经在你的信箱里了。');
+      return;
+    }
+    if (res.reason === 'storage') {
+      showMsg('保存失败：浏览器存储已满或不可用。');
+      return;
+    }
+    showMsg('保存失败：页面组件没加载完整，请刷新再试。');
+  });
+
+  btnSkip.addEventListener('click', function () {
+    if (btnSkip.dataset.go === '1') {
+      location.href = 'mailbox.html';
+    } else {
+      leave();
+    }
+  });
+
+  /* 显示信封层；背后导航设 inert，焦点先落在信封上 */
+  envMask.hidden = false;
+  if (siteNav) { siteNav.setAttribute('inert', ''); }
+  env.focus();
+})();
+
+/* 返回按钮：有站内来路就退回上一页；分享链接直接进来就回门厅，不跳出站外 */
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest('.back-btn');
+  if (!btn) return;
+
+  var fromSite = false;
+  try {
+    var ref = document.referrer;
+    fromSite = !!ref && new URL(ref).origin === location.origin;
+  } catch (_) {}
+
+  if (fromSite && history.length > 1) history.back();
+  else location.assign('home.html');
+});
+</script>
+
+</body>
+</html>

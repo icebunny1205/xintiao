@@ -9,7 +9,10 @@
 <link rel="stylesheet" href="style.css?v=5">
 <style>
   /* ---------- 方案A 分享：只属于本页的几条样式，不动 B 的 style.css ---------- */
-  .env-share-row { display: none; margin-top: 16px; }
+  /* 12/20：自己寄出的信封着也能分享——盲封信到期前拆不开，但发信人得先拿得到链接 */
+  .env-tools { display: flex; justify-content: center; align-items: center; gap: 8px; }
+  .env-share-row { display: none; }
+  .env-mask.can-share:not(.is-open) .env-share-row { display: flex; }
   .env-mask.is-open .env-share-row { display: flex; }
   .env-share-btn {
     font-family: inherit;
@@ -31,7 +34,7 @@
 
   /* 12/19 单封备份：封着时跟在「回收这封信」下，拆开时固定到分享按钮上方。
      和分享按钮同款样式（.env-share-btn），封着/拆开都能点，盲封未到期也能导出去留底。 */
-  .env-save-row { display: flex; justify-content: center; margin-top: 4px; }
+  .env-save-row { display: flex; justify-content: center; }
   .env-mask.is-open .env-save-row {
     position: fixed;
     left: 50%;
@@ -40,17 +43,19 @@
     margin: 0;
     z-index: 9;
   }
-  .env-mask.is-confirming .env-save-row,
-  .env-mask.is-recycling .env-save-row { display: none; }
+  .env-mask.is-confirming .env-tools,
+  .env-mask.is-recycling .env-tools { display: none; }
 
-  /* v7 盲封：分享模式二选一（默认盲封），盲封下隐藏「复制正文」 */
-  .share-mode { margin: 0 0 12px; padding: 0; border: 0; }
-  .share-mode-legend { margin: 0 0 6px; font-size: 12px; line-height: 1.6; color: var(--ink); }
-  .share-mode-opt {
-    display: flex; align-items: flex-start; gap: 8px;
-    margin: 5px 0; font-size: 12px; line-height: 1.6; color: var(--ink); cursor: pointer;
+  /* 12/20 盲封：写信时勾选，分享模式随信走；面板只说明这封信怎么分享，不让当场改 */
+  .share-mode-fixed {
+    margin: 0 0 12px;
+    padding: 6px 10px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #7A2F45;
+    background: #FEF0F4;
+    border: 2px solid #EFA0B8;
   }
-  .share-mode-opt input { margin: 3px 0 0; accent-color: var(--accent); }
   #share-copy-text[hidden] { display: none; }
   /* 盲封信点不动时闪一下提示（不弹确认框） */
   .env-hint.is-flash { animation: blind-hint-flash .5s steps(2, end) 2; }
@@ -469,8 +474,10 @@
   .st-status { margin-top: 2px; opacity: .9; }
   .star:focus-visible { outline: 2px solid var(--star-color); outline-offset: 4px; }
 
+  /* 12/19：图例从星图最底部上移到星空顶部说明文字下方——打开就能看到，
+     不用滚到页底，也躲开左下角固定的声音开关（left16/bottom16）。 */
   .sky-legend {
-    position: absolute; z-index: 8; left: 26px; right: 26px; bottom: 18px;
+    position: absolute; z-index: 8; left: 26px; right: 26px; top: 130px; bottom: auto;
     display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0;
     font-size: 12px; line-height: 1.6; color: #D8C7E5; pointer-events: none;
     text-shadow: 0 1px 8px #070614;
@@ -485,7 +492,7 @@
     .sky { height: max(560px, calc(100dvh - 96px)); border-radius: 0; }
     .sky-cap { top: 74px; left: 16px; right: 16px; }
     .mb-viewbar { margin: 14px 0 10px; }
-    .sky-legend { left: 16px; right: 16px; bottom: 14px; gap: 6px 12px; font-size: 11px; }
+    .sky-legend { left: 16px; right: 16px; top: 156px; bottom: auto; gap: 6px 12px; font-size: 11px; }
     .sky-axis { bottom: 88px; }
     .star { width: 84px; }
     .st-name, .st-status { max-width: 84px; font-size: 12px; }
@@ -725,14 +732,15 @@
 
     <button class="env-recycle" type="button" id="env-recycle">回收这封信</button>
 
-    <!-- 12/19：单封备份——封着和拆开都能点，盲封未到期也能导出去留底 -->
-    <div class="env-save-row" id="env-save-row">
-      <button class="env-share-btn" type="button" id="env-export-btn">导出这封</button>
-    </div>
-
-    <!-- 方案A：拆开后才能分享（放在 stage 层，避开信纸卡的 transform 包含块） -->
-    <div class="env-share-row" id="env-share-row">
-      <button class="env-share-btn" type="button" id="env-share-btn">分享这封信</button>
+    <!-- 12/20：导出与分享并排；封着时只有自己寄出的信能分享（盲封信到期前也能先拿链接） -->
+    <div class="env-tools" id="env-tools">
+      <div class="env-save-row" id="env-save-row">
+        <button class="env-share-btn" type="button" id="env-export-btn">导出这封</button>
+      </div>
+      <!-- 方案A：分享链接（封着 / 拆开都能点，放在 stage 层，避开信纸卡的 transform 包含块） -->
+      <div class="env-share-row" id="env-share-row">
+        <button class="env-share-btn" type="button" id="env-share-btn">分享这封信</button>
+      </div>
     </div>
     </div>
 
@@ -745,17 +753,7 @@
   <div class="panel">
     <h2 id="share-title">分享这封信</h2>
     <p class="share-note" id="share-desc"></p>
-    <fieldset class="share-mode">
-      <legend class="share-mode-legend">对方什么时候能拆？</legend>
-      <label class="share-mode-opt">
-        <input type="radio" name="share-mode" id="share-mode-blind" value="blind" checked>
-        <span>到日子才能拆（盲封）</span>
-      </label>
-      <label class="share-mode-opt">
-        <input type="radio" name="share-mode" id="share-mode-instant" value="instant">
-        <span>现在就能拆</span>
-      </label>
-    </fieldset>
+    <p class="share-mode-fixed" id="share-mode-note"></p>
     <input type="text" id="share-url" readonly aria-label="分享链接">
     <p id="share-warn" class="share-note" hidden>链接较长，微信/短信可能发不全，建议改用「复制正文」。</p>
     <div class="panel-actions">
@@ -772,6 +770,7 @@
 <script src="arrival.js"></script>
 <script src="lib/lz-string.min.js"></script>
 <script src="share.js"></script>
+<script src="snow.js"></script>
 <script>
 (function () {
   var listEl = document.getElementById("letter-list");
@@ -859,6 +858,18 @@
   var siteNav = document.getElementById("site-nav");
   var mailboxMain = document.getElementById("mailbox-main");
   var envPaper = document.getElementById("env-paper");
+  /* 12/19：看信滚动条平时隐藏，滚动时浮现，停下 1 秒自动收起 */
+  if (envPaper) {
+    var scrollHideTimer = null;
+    envPaper.addEventListener("scroll", function () {
+      envPaper.classList.add("is-scrolling");
+      if (scrollHideTimer) { clearTimeout(scrollHideTimer); }
+      scrollHideTimer = window.setTimeout(function () {
+        envPaper.classList.remove("is-scrolling");
+        scrollHideTimer = null;
+      }, 1000);
+    }, { passive: true });
+  }
   var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   function setInert(el, on) {
@@ -1179,9 +1190,10 @@
 
     var xfText = document.createElement("p");
     xfText.className = "xf-text";
+    /* 背面不露正文：可拆时只给一句引导，正文只在点开拆信动画里看 */
     xfText.textContent = info.isLocked
       ? (letter.blind ? "盲封：这封信要等到开封日才能看" : "这封信还没到能打开的日子")
-      : (letter.text || "");
+      : "点一下，拆开这封信";
     xfBc.appendChild(xfText);
 
     var xfSign = document.createElement("p");
@@ -1737,9 +1749,9 @@
   }
 
   /* ---------- 备份：单封导出 / 导入 ----------
-     12/19：导出改为一封一个文件（在拆信层点「导出这封」），不再一键打包全部——
-     那样每来一封新信再点一次，旧信会被反复打包，文件里越攒越重复、全混在一起。
-     导入仍用 FileReader 读文本，走 importLetters 按 id 去重；两种文件都认。 */
+     12/19：导出一封一个文件（拆信层点「导出这封」），存成纯文本 .txt——
+     抬头 + 正文，手机上直接能读；不带元数据，所以 .txt 不能再导入（JSON 备份仍可导入）。
+     导入仍用 FileReader 读文本，走 importLetters 按 id 去重，仍认旧 .json。 */
   (function () {
     var importBtn = document.getElementById("backup-import");
     var fileInput = document.getElementById("backup-file");
@@ -1762,18 +1774,18 @@
     var exportBtn = document.getElementById("env-export-btn");
     exportBtn.addEventListener("click", function () {
       if (!current || !current.letter) { return; }
-      var text = exportOneLetter(current.letter.id);
+      var text = exportOneLetterText(current.letter.id);
       if (!text) { showNote("这封信找不到了，没导出。"); return; }
-      var blob = new Blob([text], { type: "application/json;charset=utf-8" });
+      var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
       var url = URL.createObjectURL(blob);
       var a = document.createElement("a");
       a.href = url;
-      a.download = "信条-" + safeName(current.letter.to) + "-" + safeName(current.letter.openAt) + ".json";
+      a.download = "信条-" + safeName(current.letter.to) + "-" + safeName(current.letter.openAt) + ".txt";
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      showNote("已导出这一封。文件里是信的原文，请妥善保存。");
+      showNote("已导出这一封为文字文件，手机上也能直接打开。");
     });
 
     importBtn.addEventListener("click", function () { fileInput.click(); });
@@ -1898,6 +1910,7 @@
     envMask.classList.remove("is-recycling");
     envMask.classList.remove("is-confirming");
     envMask.classList.remove("is-settled");   /* 取消回收后直接回到信纸终态，不重播弹出 */
+    envMask.classList.remove("can-share");    /* 12/20：换信时清掉上一封的封着分享入口 */
     envHint.classList.remove("is-flash");     /* 换信时清掉上一封的盲封提示闪烁 */
     envConfirm.hidden = true;
     recycleConfirm.hidden = true;
@@ -1908,6 +1921,8 @@
     lastFocus = card;
     resetEnvelopeState();
     fillEnvelope(letter, info);
+    /* 12/20：自己寄出的信封着也能分享；收到的信仍旧只在拆开后给分享按钮 */
+    envMask.classList.toggle("can-share", letter.direction !== "received");
     envMask.hidden = false;
     document.body.style.overflow = "hidden";   /* 遮罩期间别让底下的页面滚 */
     syncPageInert();                           /* 背后 nav / main 不可点也不进 Tab */
@@ -2071,8 +2086,7 @@
   var shareUrl = document.getElementById("share-url");
   var shareWarn = document.getElementById("share-warn");
   var shareDesc = document.getElementById("share-desc");
-  var shareModeBlind = document.getElementById("share-mode-blind");
-  var shareModeInstant = document.getElementById("share-mode-instant");
+  var shareModeNote = document.getElementById("share-mode-note");
   var shareClose = document.getElementById("share-close");
   var shareCopy = document.getElementById("share-copy");
   var shareCopyText = document.getElementById("share-copy-text");
@@ -2080,9 +2094,9 @@
   var shareBtn = document.getElementById("env-share-btn");
   var shareToastTimer = null;
   var SHARE_DESC_BLIND = "对方现在只能看到信封和倒计时；到了开封日才能拆。正文在链接里，页面会替 TA 守着——这不是加密。";
-  var SHARE_DESC_INSTANT = "对方点开链接就能看到这封信。链接不要发到公开群里。";
+  var SHARE_DESC_INSTANT = "普通分享：对方点开链接现在就能看到信，也可以提前拆。链接不要发到公开群里。";
   var SHARE_WARN_LONG = "链接较长，微信/短信可能发不全，已把「复制正文」设为主操作。";
-  var SHARE_WARN_LONG_BLIND = "链接较长，微信/短信可能发不全；盲封下不提供复制正文，可切到「现在就能拆」再复制。";
+  var SHARE_WARN_LONG_BLIND = "链接较长，微信/短信可能发不全；盲封信不提供「复制正文」，建议换更短的发送方式或分成几段发。";
   var SHARE_WARN_LOCAL = "现在生成不了链接：请用线上网址（或 localhost）打开信箱，直接双击 html 文件不行。";
 
   function showShareToast(msg) {
@@ -2103,18 +2117,23 @@
     shareCopy.textContent = isText ? "复制链接（可能发不全）" : "复制链接";
   }
 
+  /* 12/20：分享方式由写信时是否勾「盲封」决定，存在信件的 blind 字段里，
+     这里不再当场二选一：勾了就是盲封链接，没勾就是普通分享（可提前拆）。 */
   function currentShareMode() {
-    return shareModeInstant.checked ? "instant" : "blind";
+    return current && current.letter && current.letter.blind ? "blind" : "instant";
   }
 
-  /* v7：打开面板 / 切换模式都重算一遍链接、文案和按钮，返回该聚焦的按钮。
-     盲封模式下隐藏「复制正文」：按钮留着就等于给发信人一个破功的快捷方式。 */
+  /* 打开面板按这封信的 blind 重算链接、文案和按钮；盲封下隐藏「复制正文」。
+     返回该聚焦的按钮。 */
   function renderShare() {
     if (!current) { return null; }
     var mode = currentShareMode();
     var blind = mode === "blind";
 
     shareDesc.textContent = blind ? SHARE_DESC_BLIND : SHARE_DESC_INSTANT;
+    shareModeNote.textContent = blind
+      ? "这封信写信时勾了「盲封」：对方到开封日才能拆，提前点信封只会闪一下倒计时。"
+      : "这封信写信时没勾「盲封」：普通分享，对方点开链接现在就能拆。";
     shareCopyText.hidden = blind;
 
     var url = (window.Share && typeof Share.buildShareUrl === "function")
@@ -2144,15 +2163,11 @@
 
   function openShare() {
     if (!current) { return; }
-    shareModeBlind.checked = true;    /* 每次打开都从推荐的盲封模式开始 */
     var focusTarget = renderShare();
     shareMask.style.display = "flex";
     syncPageInert();          /* 分享面板打开时，拆信层本身也设 inert，Tab 不出面板 */
     if (focusTarget) { focusTarget.focus(); }
   }
-
-  shareModeBlind.addEventListener("change", function () { renderShare(); });
-  shareModeInstant.addEventListener("change", function () { renderShare(); });
 
   function closeShare(restoreFocus) {
     if (!shareMask || shareMask.style.display === "none") { return; }

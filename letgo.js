@@ -1,20 +1,83 @@
 /* 信条 · 情绪种子（letgo）
    撕掉 / 烧掉之后，纸屑或纸灰落进一只小罐，按次数慢慢长：
-   1~4 次 攒纸屑 → 5 次冒芽 → 6~11 次一点点长高 → 12 次结花苞 → 20 次开花。
+   1 次攒纸屑 → 2 次冒芽 → 3 次结花苞 → 4 次花苞鼓起来 → 5 次开花。
    开花后可以起个名字，收进「花房」；罐子清空，重新从一颗种子开始。
-   只存次数、层序与花名（xintiao_letgo / xintiao_letgo_garden），不存正文、字数、收信人。
+   只存次数、层序、情绪类别与花名（xintiao_letgo / xintiao_letgo_garden），不存正文、字数、收信人。
+   撕/烧的瞬间读一次草稿文字判断情绪，只把情绪类别记进那一层，原文当场丢弃、不落盘。
    入口不再挂在门厅，由 tear.js 在撕纸界面打开时调用 LetGo.attach(overlay) 挂在界面下方。
-   对外：window.LetGo { get, record, clear, jarHTML, attach, refresh, stageOf, momentLine, garden, nameBloom, CAP, BUD, BLOOM } */
+   对外：window.LetGo { get, record, clear, jarHTML, attach, refresh, stageOf, momentLine, garden, nameBloom, judgeEmotion, CAP, BUD, BLOOM } */
 (function () {
   "use strict";
 
   var KEY = "xintiao_letgo";
   var GARDEN_KEY = "xintiao_letgo_garden";
-  var CAP = 5;     /* 5 次：冒芽 */
-  var BUD = 12;    /* 12 次：结花苞 */
-  var BLOOM = 20;  /* 20 次：开花 */
+  var CAP = 2;     /* 2 次：冒芽 */
+  var BUD = 3;     /* 3 次：结花苞 */
+  var BLOOM = 5;   /* 5 次：开花 */
   var MAX_LAYERS = 5;   /* 罐里最多显示的纸屑层数 */
   var NAME_MAX = 12;
+
+  /* ---------- 情绪 → 花型 / 花色 ---------- */
+  /* 判断入口集中在 judgeEmotion(text)：目前是关键词模拟，将来接真模型只需替换这一个函数，
+     返回同样的 key 即可，花型/花色/花房逻辑都不用动。 */
+  var EMOTIONS = [
+    { key: "joy", name: "欢喜", base: "#f4cf5e", keywords: ["开心", "高兴", "快乐", "哈哈", "太好了", "喜欢", "幸福", "笑", "终于", "阳光"], reason: "语气轻快，出现「终于」「阳光」等正向表达" },
+    { key: "longing", name: "想念", base: "#b79ce0", keywords: ["想你", "想念", "思念", "怀念", "牵挂", "想起", "那年", "如果"], reason: "回忆与牵挂类意象，指向「想念」" },
+    { key: "calm", name: "平静", base: "#8fd0b8", keywords: ["平静", "安静", "还好", "没事", "淡淡", "慢慢", "雨", "什么也没"], reason: "低强度、节奏舒缓，没有明显情绪起伏" },
+    { key: "relief", name: "释然", base: "#f3b4cc", keywords: ["算了", "放下", "释然", "过去", "没关系", "也好", "不追问"], reason: "「算了」「也好」等表达，指向放下与释然" },
+    { key: "sad", name: "难过", base: "#7fa3d4", keywords: ["难过", "伤心", "哭", "累", "委屈", "失落", "没敢", "一整晚"], reason: "出现「哭」「没敢」等低落表达" },
+    { key: "tender", name: "温柔", base: "#f0a58f", keywords: ["温柔", "珍惜", "谢谢", "记得", "多穿", "别逞强", "一直", "陪"], reason: "关怀与祈愿类语句，语气温柔" },
+    { key: "hope", name: "期待", base: "#ef9a55", keywords: ["期待", "希望", "明天", "未来", "等", "再等", "去看", "总有一天"], reason: "「再等」「明天」等未来指向，判断为期待" },
+    { key: "lonely", name: "孤独", base: "#9a92b4", keywords: ["孤独", "孤单", "一个人", "没人", "寂寞", "只有自己", "影子"], reason: "「一个人」「只有自己」等孤立表达" }
+  ];
+  var EMO_BY_KEY = {};
+  for (var ei = 0; ei < EMOTIONS.length; ei++) { EMO_BY_KEY[EMOTIONS[ei].key] = EMOTIONS[ei]; }
+
+  /* 唯一的判断入口：文字 → 情绪 key。接真模型时替换这里，保持返回 key 即可。 */
+  function judgeEmotion(text) {
+    text = String(text == null ? "" : text);
+    var best = null, bestScore = 0;
+    for (var i = 0; i < EMOTIONS.length; i++) {
+      var score = 0;
+      for (var j = 0; j < EMOTIONS[i].keywords.length; j++) {
+        if (text.indexOf(EMOTIONS[i].keywords[j]) >= 0) { score++; }
+      }
+      if (score > bestScore) { bestScore = score; best = EMOTIONS[i]; }
+    }
+    return best ? best.key : "calm";   /* 读不出时默认平静，不硬猜 */
+  }
+
+  /* 往白/黑混合，而不是各通道加同一个数——后者会让暖色（如橙）偏成绿色 */
+  function shade(hex, amt) {
+    var n = parseInt(hex.slice(1), 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    var t = Math.min(1, Math.abs(amt) / 100);
+    var target = amt >= 0 ? 255 : 0;
+    r = Math.round(r + (target - r) * t);
+    g = Math.round(g + (target - g) * t);
+    b = Math.round(b + (target - b) * t);
+    return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+  function palOf(base) {
+    return { petal: base, petalHi: shade(base, 46), petalDk: shade(base, -48) };
+  }
+
+  /* 花名来自 localStorage，拼进 innerHTML 前必须转义，尖括号不能当标签解析 */
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  /* AI 试玩用的置信度：命中关键词越多越高，读不出给个保守值 */
+  function emoConfidence(text, key) {
+    var e = EMO_BY_KEY[key];
+    if (!e) { return 64; }
+    var hits = 0;
+    for (var i = 0; i < e.keywords.length; i++) {
+      if (String(text).indexOf(e.keywords[i]) >= 0) { hits++; }
+    }
+    return hits ? Math.min(96, 72 + hits * 8) : 64;
+  }
 
   function pad(n) { return ("0" + n).slice(-2); }
   function today() {
@@ -25,23 +88,42 @@
   function norm(raw) {
     raw = raw && typeof raw === "object" ? raw : {};
     var count = Math.max(0, parseInt(raw.count, 10) || 0);
-    var layers = [];
+    var layers = [], emotions = [];
     if (Array.isArray(raw.layers)) {
       for (var i = 0; i < raw.layers.length; i++) {
-        if (raw.layers[i] === "tear" || raw.layers[i] === "ash") { layers.push(raw.layers[i]); }
+        var L = raw.layers[i];
+        if (L === "tear" || L === "ash") { layers.push(L); emotions.push(""); }
       }
     }
+    /* 新数据：与 layers 平行的情绪序列（只存 key，不存正文） */
+    if (Array.isArray(raw.emotions)) {
+      var em = [];
+      for (var m = 0; m < raw.emotions.length; m++) {
+        em.push(EMO_BY_KEY[raw.emotions[m]] ? raw.emotions[m] : "");
+      }
+      emotions = em.slice(-MAX_LAYERS);
+    }
     layers = layers.slice(-MAX_LAYERS);
+    emotions = emotions.slice(-MAX_LAYERS);
     /* 只有次数没有层序的旧/手写数据：按纸屑补齐 */
     if (!layers.length && count > 0) {
       var fill = Math.min(count, MAX_LAYERS);
-      for (var j = 0; j < fill; j++) { layers.push("tear"); }
+      for (var j = 0; j < fill; j++) { layers.push("tear"); emotions.push(""); }
+    }
+    /* 情绪累计：整罐次数的统计，不受"罐里只显示 5 层"限制，决定开花花型 */
+    var tally = {};
+    if (raw.tally && typeof raw.tally === "object") {
+      for (var tk in raw.tally) {
+        if (EMO_BY_KEY[tk]) { tally[tk] = Math.max(0, parseInt(raw.tally[tk], 10) || 0); }
+      }
     }
     return {
       count: count,
       tear: Math.max(0, parseInt(raw.tear, 10) || 0),
       ash: Math.max(0, parseInt(raw.ash, 10) || 0),
       layers: layers,
+      emotions: emotions,
+      tally: tally,
       lastAt: typeof raw.lastAt === "string" ? raw.lastAt : ""
     };
   }
@@ -55,17 +137,40 @@
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
   }
 
-  function record(kind) {
+  function record(kind, text) {
     var state = get();
     kind = kind === "ash" ? "ash" : "tear";
+    var emo = judgeEmotion(text);   /* 读一次就丢弃原文，只留 key */
     state.count += 1;
     state[kind] += 1;
     state.layers.push(kind);
+    state.emotions.push(emo);
+    state.tally[emo] = (state.tally[emo] || 0) + 1;   /* 全量累计，决定开花花型 */
     if (state.layers.length > MAX_LAYERS) { state.layers = state.layers.slice(-MAX_LAYERS); }
+    if (state.emotions.length > MAX_LAYERS) { state.emotions = state.emotions.slice(-MAX_LAYERS); }
     state.lastAt = today();
     write(state);
     refresh();
     return state;
+  }
+
+  /* 这一罐里出现最多的情绪，决定开花时的花型花色 */
+  function dominantEmotion(state) {
+    var score = (state && state.tally) || {}, best = "", bestN = 0;
+    for (var k in score) {
+      if (score[k] > bestN) { bestN = score[k]; best = k; }
+    }
+    /* 旧数据没有 tally：退回最近几层的情绪 */
+    if (!best && state && state.emotions) {
+      for (var i = 0; i < state.emotions.length; i++) {
+        var e = state.emotions[i];
+        if (!e) { continue; }
+        var n = 0;
+        for (var j = 0; j < state.emotions.length; j++) { if (state.emotions[j] === e) { n++; } }
+        if (n > bestN) { bestN = n; best = e; }
+      }
+    }
+    return best;   /* 全空则返回 ""，由调用方回退到默认花色 */
   }
 
   function clear() {
@@ -82,7 +187,11 @@
       for (var i = 0; i < raw.length; i++) {
         var f = raw[i];
         if (f && typeof f.name === "string" && f.name) {
-          out.push({ name: f.name, at: typeof f.at === "string" ? f.at : "" });
+          out.push({
+            name: f.name,
+            at: typeof f.at === "string" ? f.at : "",
+            emotion: EMO_BY_KEY[f.emotion] ? f.emotion : ""   /* 旧花没有情绪，回退默认花色 */
+          });
         }
       }
       return out;
@@ -102,10 +211,11 @@
     name = chars.slice(0, NAME_MAX).join("");
     if (!name) { return null; }
     var list = garden();
-    list.push({ name: name, at: today() });
+    var emo = dominantEmotion(state);
+    list.push({ name: name, at: today(), emotion: emo });
     saveGarden(list);
     /* 这朵花收进花房，罐子空出来，重新种下一颗种子 */
-    write({ count: 0, tear: 0, ash: 0, layers: [], lastAt: "" });
+    write({ count: 0, tear: 0, ash: 0, layers: [], emotions: [], tally: {}, lastAt: "" });
     refresh();
     return { name: name };
   }
@@ -165,15 +275,19 @@
     return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + fill + '"' + (extra || "") + "/>";
   }
 
-  function strip(kind, idx, y, isNew) {
-    var base = kind === "ash" ? C.ash : C.tear;
+  function strip(kind, emoKey, idx, y, isNew) {
+    /* 有情绪用情绪色，旧数据/读不出回退原来的撕纸粉、纸灰紫 */
+    var e = EMO_BY_KEY[emoKey];
+    var base = e ? e.base : (kind === "ash" ? C.ash : C.tear);
+    var hi = e ? shade(e.base, 40) : (kind === "ash" ? C.ashHi : C.tearHi);
+    var dk = e ? shade(e.base, -42) : (kind === "ash" ? C.ashDk : C.tearDk);
     var s = R(10, y.toFixed(2), 28, 3.6, base);
     if (kind === "ash") {
-      s += R(11 + ((idx * 7) % 12), (y + 0.9).toFixed(2), 3.5, 1.4, C.ashHi);
-      s += R(29 - ((idx * 5) % 8), (y + 2.1).toFixed(2), 2.5, 1, C.ashDk);
+      s += R(11 + ((idx * 7) % 12), (y + 0.9).toFixed(2), 3.5, 1.4, hi);
+      s += R(29 - ((idx * 5) % 8), (y + 2.1).toFixed(2), 2.5, 1, dk);
     } else {
-      s += R(11 + ((idx * 5) % 11), (y + 0.8).toFixed(2), 4, 1.2, C.tearHi);
-      s += R(31 - ((idx * 3) % 7), (y + 2.1).toFixed(2), 3, 1, C.tearDk);
+      s += R(11 + ((idx * 5) % 11), (y + 0.8).toFixed(2), 4, 1.2, hi);
+      s += R(31 - ((idx * 3) % 7), (y + 2.1).toFixed(2), 3, 1, dk);
     }
     return '<g class="lg-layer' + (isNew ? " lg-layer-new" : "") + '">' + s + "</g>";
   }
@@ -227,39 +341,117 @@
     return out + "</g>";
   }
 
-  /* 盛开的花：20×20 像素，五瓣 + 花心，生成一次缓存 */
-  var BLOOM_SPRITE = (function () {
-    var N = 20, c0 = 9.5;
-    var petals = [];
+  /* ---------- 八种情绪花型（20×20 像素，形状与颜色都不同） ----------
+     与「花房预览.html」一致；pal 由情绪基色生成。 */
+  var FLOWER_CORE = "#ffe08a", FLOWER_CORE2 = "#e8b04a";
+
+  function flowerRects(pal, key) {
+    switch (key) {
+      case "joy": return bloomJoy(pal);
+      case "longing": return bloomLonging(pal);
+      case "calm": return bloomCalm(pal);
+      case "relief": return bloomRelief(pal);
+      case "sad": return bloomSad(pal);
+      case "tender": return bloomTender(pal);
+      case "hope": return bloomHope(pal);
+      case "lonely": return bloomLonely(pal);
+      default: return bloomFive(pal);   /* 无情绪的旧花：柔和五瓣 */
+    }
+  }
+  /* 旧花/无情绪：原来的五瓣 + 花心 */
+  function bloomFive(pal) {
+    var N = 20, c0 = 9.5, petals = [], out = "";
     for (var i = 0; i < 5; i++) {
       var a = (-90 + i * 72) * Math.PI / 180;
       petals.push([c0 + Math.cos(a) * 5.4, c0 + Math.sin(a) * 5.4]);
     }
-    var out = "";
     for (var y = 0; y < N; y++) {
       for (var x = 0; x < N; x++) {
-        var dx = x - c0, dy = y - c0;
-        var dc = Math.hypot(dx, dy);
-        var col = null;
-        if (dc <= 2.7) {
-          col = (dx + dy < -0.9) ? C.pollenHi : ((dx + dy > 1.1) ? C.pollenDk : C.pollen);
-        } else {
+        var dx = x - c0, dy = y - c0, dc = Math.hypot(dx, dy), col = null;
+        if (dc <= 2.7) { col = (dx + dy < -0.9) ? C.pollenHi : ((dx + dy > 1.1) ? C.pollenDk : C.pollen); }
+        else {
           var best = 99;
           for (var p = 0; p < petals.length; p++) {
             var d = Math.hypot(x - petals[p][0], y - petals[p][1]);
             if (d < best) { best = d; }
           }
-          if (best <= 4.15) {
-            if (best <= 1.55) { col = C.petalHi; }
-            else if (best >= 3.35) { col = C.petalDk; }
-            else { col = C.petal; }
-          }
+          if (best <= 4.15) { col = best <= 1.55 ? pal.petalHi : (best >= 3.35 ? pal.petalDk : pal.petal); }
         }
         if (col) { out += R(x, y, 1, 1, col); }
       }
     }
     return out;
-  })();
+  }
+  function bloomJoy(pal) {
+    var out = "", c = 9.5;
+    for (var i = 0; i < 8; i++) {
+      var a = (-90 + i * 45) * Math.PI / 180;
+      var px = Math.round(c + Math.cos(a) * 6 - 2), py = Math.round(c + Math.sin(a) * 6 - 2);
+      out += R(px, py, 4, 4, pal.petal) + R(px + 1, py + 1, 2, 2, pal.petalHi);
+    }
+    return out + R(8, 8, 4, 4, FLOWER_CORE2) + R(9, 9, 2, 2, FLOWER_CORE);
+  }
+  function bloomLonging(pal) {
+    var out = "";
+    out += R(10, 2, 1, 4, C.leafMid) + R(9, 5, 1, 5, C.leafMid) + R(9, 10, 1, 6, C.leafMid);
+    out += R(6, 12, 4, 1, C.leaf) + R(6, 13, 3, 1, C.leaf);
+    function bell(x, y) {
+      out += R(x + 1, y, 2, 1, pal.petalHi) + R(x, y + 1, 4, 2, pal.petal);
+      out += R(x, y + 3, 1, 1, pal.petalDk) + R(x + 2, y + 3, 1, 1, pal.petalDk) + R(x + 3, y + 3, 1, 1, pal.petalDk);
+      out += R(x + 1, y + 1, 1, 1, pal.petalHi);
+    }
+    bell(5, 4); bell(11, 7); bell(4, 10); bell(11, 13);
+    return out;
+  }
+  function bloomCalm(pal) {
+    var out = "";
+    out += R(2, 16, 5, 1, "#a9dccb") + R(12, 17, 6, 1, "#a9dccb");
+    out += R(3, 12, 14, 3, pal.petalDk) + R(2, 13, 2, 2, pal.petalDk) + R(16, 13, 2, 2, pal.petalDk);
+    out += R(5, 10, 10, 3, pal.petal) + R(4, 11, 2, 2, pal.petal) + R(14, 11, 2, 2, pal.petal);
+    out += R(7, 8, 6, 3, pal.petalHi) + R(9, 10, 2, 2, FLOWER_CORE);
+    return out;
+  }
+  function bloomRelief(pal) {
+    var out = "", c = 9.5;
+    for (var i = 0; i < 12; i++) {
+      var a = (-90 + i * 30) * Math.PI / 180;
+      out += R(Math.round(c + Math.cos(a) * 5), Math.round(c + Math.sin(a) * 5), 1, 1, pal.petalHi);
+    }
+    out += R(8, 8, 4, 4, pal.petal) + R(9, 9, 2, 2, FLOWER_CORE2);
+    function seed(x, y) { out += R(x, y, 2, 2, pal.petalHi) + R(x, y - 1, 1, 1, pal.petal) + R(x + 1, y - 2, 1, 1, pal.petal); }
+    seed(2, 4); seed(15, 6); seed(3, 14);
+    return out;
+  }
+  function bloomSad(pal) {
+    var out = "";
+    out += R(9, 3, 2, 3, pal.petalHi);
+    out += R(8, 6, 4, 3, pal.petal) + R(7, 9, 6, 4, pal.petal) + R(8, 13, 4, 2, pal.petalDk);
+    out += R(6, 10, 2, 4, C.leaf) + R(12, 10, 2, 4, C.leaf) + R(9, 15, 2, 2, C.leafMid);
+    return out + R(9, 7, 1, 4, pal.petalHi);
+  }
+  function bloomTender(pal) {
+    var out = "";
+    out += R(5, 6, 10, 4, pal.petalDk) + R(4, 8, 2, 2, pal.petalDk) + R(14, 8, 2, 2, pal.petalDk);
+    out += R(6, 5, 2, 2, pal.petalDk) + R(12, 5, 2, 2, pal.petalDk);
+    out += R(6, 7, 8, 4, pal.petal) + R(5, 9, 10, 2, pal.petal);
+    out += R(7, 8, 6, 3, pal.petalHi) + R(9, 9, 2, 2, FLOWER_CORE);
+    return out + R(8, 14, 4, 2, C.leaf);
+  }
+  function bloomHope(pal) {
+    var out = "";
+    out += R(4, 5, 4, 5, pal.petalHi) + R(8, 4, 4, 6, pal.petal) + R(12, 5, 4, 5, pal.petalHi);
+    return out + R(6, 10, 8, 3, pal.petal) + R(8, 13, 4, 2, pal.petalDk);
+  }
+  function bloomLonely(pal) {
+    var out = "";
+    out += R(9, 4, 1, 14, C.leaf) + R(6, 8, 4, 1, C.leaf) + R(10, 12, 4, 1, C.leaf);
+    function plum(x, y) {
+      out += R(x - 2, y, 5, 1, pal.petal) + R(x, y - 2, 1, 5, pal.petal);
+      out += R(x - 1, y - 1, 3, 3, pal.petalHi) + R(x, y, 1, 1, FLOWER_CORE);
+    }
+    plum(5, 7); plum(14, 11); plum(6, 15);
+    return out;
+  }
 
   function corkSVG() {
     var g = '<g class="lg-cork">';
@@ -270,7 +462,7 @@
     return g + "</g>";
   }
 
-  function plantSVG(count) {
+  function plantSVG(count, emoKey) {
     if (count < CAP) { return ""; }
     var baseY = 52.5;
     var h = count < BUD ? (6 + (count - CAP) * 1.55) : 20;
@@ -292,13 +484,16 @@
       out += leaf("l", 23, top + 8.5, 0.86);
       out += leaf("r", 25, top + 12.5, 0.86);
       if (count < BLOOM) {
-        var kb = 0.95 + (count - BUD) * 0.045;    /* 12→19 花苞慢慢鼓起来 */
+        var kb = 0.95 + (count - BUD) * 0.045;    /* 3→4 花苞慢慢鼓起来 */
         out += spriteSVG(BUD_ROWS, BUD_MAP, 24 - 4.5 * kb, top - 7.5 * kb, kb, "lg-bud");
         out += R(14, 18, 2, 2, C.petalHi, ' opacity=".55"');
         out += R(32, 21, 1.5, 1.5, C.petalHi, ' opacity=".45"');
       } else {
-        out += '<g class="lg-bloom" transform="translate(14,6)">' + BLOOM_SPRITE + "</g>";
-        out += '<g class="lg-spark">' + R(36, 7, 1.6, 1.6, "#ffffff") + R(34.8, 9.2, 1.4, 1.4, C.petalHi) + "</g>";
+        var e = EMO_BY_KEY[emoKey];
+        var pal = palOf(e ? e.base : C.petal);
+        var spark = e ? shade(e.base, 40) : C.petalHi;
+        out += '<g class="lg-bloom" transform="translate(14,6)">' + flowerRects(pal, emoKey || "default") + "</g>";
+        out += '<g class="lg-spark">' + R(36, 7, 1.6, 1.6, "#ffffff") + R(34.8, 9.2, 1.4, 1.4, spark) + "</g>";
       }
     }
     return out;
@@ -334,13 +529,14 @@
       out += R(25, 72, 1, 1, C.seedDk);
     } else {
       var layers = state.layers.length ? state.layers : ["tear"];
+      var ems = state.emotions || [];
       for (var i = 0; i < layers.length; i++) {
         var y = 73.5 - (i + 1) * 3.6 - i * 0.7;
-        out += strip(layers[i], i, y, i === layers.length - 1);
+        out += strip(layers[i], ems[i] || "", i, y, i === layers.length - 1);
       }
     }
 
-    out += plantSVG(count);
+    out += plantSVG(count, dominantEmotion(state));
 
     /* 瓶身轮廓线 + 高光叠在最上面 */
     out += '<path d="' + BODY_PATH + '" fill="none" stroke="' + C.edge + '" stroke-width="2" stroke-linejoin="miter"/>';
@@ -468,6 +664,11 @@
   /* 花房弹窗（常驻入口点开）：和罐子卡片分开，0 朵时也能打开看 */
   var gMask = null, gClose = null, gSub = null, gList = null, gEmpty = null;
   var gLastFocus = null, gSavedOverflow = "";
+  /* 花房里的新部件：图例、花架、AI 试玩、点花详情 */
+  var gLegend = null, gRoomCount = null, gAiInput = null, gAiBtn = null, gAiOut = null;
+  var dMask = null, dClose = null, dTitle = null, dArt = null, dReason = null, dQuote = null;
+  var dDel = null, dIndex = -1, dDelArmed = false, dDelTimer = null;
+  var dLastFocus = null, dSavedOverflow = "";
 
   var MINI_FLOWER = (function () {
     var rows = [
@@ -483,10 +684,48 @@
   })();
   var MINI_MAP = { p: C.petal, l: C.petalHi, P: C.petalDk };
 
-  function miniFlowerSVG() {
+  function miniFlowerSVG(emoKey) {
+    var e = EMO_BY_KEY[emoKey];
+    if (e) {
+      /* 8 种情绪花型：20×20 画布，CSS 会缩到小图标尺寸 */
+      return '<svg class="lg-mini" viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true" focusable="false">' +
+        flowerRects(palOf(e.base), e.key) + "</svg>";
+    }
+    /* 旧花/无情绪：原来的 7×7 五瓣 */
     return '<svg class="lg-mini" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false">' +
       spriteInner(MINI_FLOWER, MINI_MAP) + "</svg>";
   }
+  /* 花房花架上的「一整株」：花 + 茎叶 + 像素花盆，viewBox 40×64，和预览页一致 */
+  function plantFullSVG(emoKey) {
+    var e = EMO_BY_KEY[emoKey];
+    var pal = palOf(e ? e.base : C.petal);
+    var s = '<svg class="lg-full" viewBox="0 0 40 64" shape-rendering="crispEdges" aria-hidden="true" focusable="false">';
+    s += '<g transform="translate(7,1) scale(1.3)">' + flowerRects(pal, e ? e.key : "default") + "</g>";
+    s += R(19, 24, 2, 21, C.leafMid) + R(21, 24, 1, 21, C.leafDk);
+    s += R(13, 30, 6, 2, C.leaf) + R(14, 28, 4, 2, C.leafMid);
+    s += R(21, 35, 6, 2, C.leaf) + R(22, 33, 4, 2, C.leafMid);
+    s += R(9, 44, 22, 3, "#d98b6a");
+    s += R(11, 47, 18, 4, "#c4704f") + R(12, 51, 16, 4, "#b26245") + R(14, 55, 12, 4, "#a4563c");
+    s += R(11, 47, 3, 8, "#e39d7d");
+    s += R(8, 44, 24, 2, "#e39d7d");
+    s += R(9, 59, 22, 2, "rgba(0,0,0,.25)");
+    return s + "</svg>";
+  }
+
+  /* 撕/烧收尾弹出的判断框内容：这次读出的情绪 + 会开出的花。不显示正文，
+     理由用的是通用描述（e.reason），不含用户原文。 */
+  function readCardHTML(emoKey) {
+    var e = EMO_BY_KEY[emoKey];
+    var name = e ? e.name : "花";
+    var reason = e ? e.reason : "读不出情绪，开成了一朵安静的花。";
+    return '<div class="lg-read-top">AI 读出了这句话</div>' +
+      '<div class="lg-read-art">' + plantFullSVG(emoKey) + "</div>" +
+      '<h4 class="lg-read-emo">' + esc(name) + "</h4>" +
+      '<p class="lg-read-line">它会开成一朵' + esc(name) + "色的花</p>" +
+      '<p class="lg-read-reason">' + esc(reason) + "。</p>" +
+      '<p class="lg-read-tap">点一下，放下</p>';
+  }
+
   function spriteInner(rows, map) {
     var out = "";
     for (var r = 0; r < rows.length; r++) {
@@ -602,15 +841,23 @@
     li.className = "lg-garden-item";
     var mark = document.createElement("span");
     mark.className = "lg-garden-mark";
-    mark.innerHTML = miniFlowerSVG();
+    mark.innerHTML = miniFlowerSVG(f.emotion);
     var nm = document.createElement("span");
     nm.className = "lg-garden-name";
     nm.textContent = f.name;
+    var e = EMO_BY_KEY[f.emotion];
+    if (e) {
+      var badge = document.createElement("span");
+      badge.className = "lg-garden-emo";
+      badge.textContent = e.name;
+      badge.style.color = e.base;
+    }
     var at = document.createElement("span");
     at.className = "lg-garden-at";
     at.textContent = f.at;
     li.appendChild(mark);
     li.appendChild(nm);
+    if (badge) { li.appendChild(badge); }
     li.appendChild(at);
     return li;
   }
@@ -685,37 +932,214 @@
   }
 
   /* ---------- 花房（常驻入口点开） ---------- */
+  /* 弹窗内可聚焦元素 + Tab 循环（花房里有花按钮、AI 输入框等，不再锁死在关闭键） */
+  function focusables(root) {
+    var out = [], all = root.querySelectorAll("button, input, [tabindex]");
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      if (el.disabled || el.hidden || el.offsetParent === null) { continue; }
+      out.push(el);
+    }
+    return out;
+  }
+  function trapTab(e, list) {
+    if (!list.length) { e.preventDefault(); return; }
+    var at = list.indexOf(document.activeElement);
+    e.preventDefault();
+    if (e.shiftKey) { list[(at <= 0 ? list.length : at) - 1].focus(); }
+    else { list[(at + 1) % list.length].focus(); }
+  }
+
   function buildGardenDialog() {
     gMask = document.createElement("div");
     gMask.className = "lg-mask lg-garden-mask";
     gMask.hidden = true;
     gMask.innerHTML =
-      '<div class="lg-card lg-garden-card" role="dialog" aria-modal="true" aria-labelledby="lg-garden-head" aria-describedby="lg-garden-sub">' +
+      '<div class="lg-card lg-garden-card" role="dialog" aria-modal="true" aria-labelledby="lg-garden-head">' +
         '<button class="lg-close" type="button" aria-label="关闭花房">×</button>' +
         '<h2 class="lg-title" id="lg-garden-head">花房</h2>' +
         '<p class="lg-garden-sub" id="lg-garden-sub"></p>' +
-        '<div class="lg-garden-shelf">' +
-          '<ul class="lg-garden-list lg-garden-list-full" id="lg-garden-full"></ul>' +
+        '<div class="lg-garden-legend" id="lg-garden-legend" aria-label="情绪与花色对照"></div>' +
+        '<div class="lg-garden-room">' +
+          '<div class="lg-garden-room-head">' +
+            '<span class="lg-garden-room-title">我的花房<small>每一朵，都是一次放下之后长出来的</small></span>' +
+            '<span class="lg-garden-room-count" id="lg-garden-room-count"></span>' +
+          '</div>' +
+          '<div class="lg-garden-plants" id="lg-garden-plants"></div>' +
           '<div class="lg-garden-empty" id="lg-garden-empty" hidden>' +
             '<span class="lg-garden-empty-icon">' + miniFlowerSVG() + '</span>' +
-            '<p class="lg-garden-empty-text">花房还是空的。<br>攒到 ' + BLOOM + ' 次，开一朵花，起个名字，就能收进来。</p>' +
+            '<p class="lg-garden-empty-text">花房还是空的。<br>放下 ' + BLOOM + ' 次，开一朵花，起个名字，就能收进来。</p>' +
           '</div>' +
         '</div>' +
-        '<p class="lg-tip">只记花名和日期，不存正文。</p>' +
+        '<div class="lg-ai">' +
+          '<h3 class="lg-ai-title">让 AI 读懂这句话</h3>' +
+          '<p class="lg-ai-hint">写一句想放下的话，看看它会开出什么花。这里只是试玩，说完即走，不会留下来。</p>' +
+          '<div class="lg-ai-row">' +
+            '<input class="lg-ai-input" id="lg-ai-input" type="text" maxlength="80" placeholder="比如：终于鼓起勇气说了那句话，今天阳光很好" aria-label="输入一句话">' +
+            '<button class="lg-ai-btn" id="lg-ai-btn" type="button">让 AI 读懂</button>' +
+          '</div>' +
+          '<div class="lg-ai-out" id="lg-ai-out" aria-live="polite">还没开始。写一句话，看看它会开出什么颜色的花。</div>' +
+        '</div>' +
+        '<p class="lg-tip">只记花名、情绪和日期，不存正文。</p>' +
       '</div>';
     document.body.appendChild(gMask);
     gClose = gMask.querySelector(".lg-close");
     gSub = gMask.querySelector("#lg-garden-sub");
-    gList = gMask.querySelector("#lg-garden-full");
+    gLegend = gMask.querySelector("#lg-garden-legend");
+    gRoomCount = gMask.querySelector("#lg-garden-room-count");
+    gList = gMask.querySelector("#lg-garden-plants");
     gEmpty = gMask.querySelector("#lg-garden-empty");
+    gAiInput = gMask.querySelector("#lg-ai-input");
+    gAiBtn = gMask.querySelector("#lg-ai-btn");
+    gAiOut = gMask.querySelector("#lg-ai-out");
+
+    /* 情绪—花色图例 */
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < EMOTIONS.length; i++) {
+      var e = EMOTIONS[i];
+      var it = document.createElement("span");
+      it.className = "lg-legend-item";
+      it.innerHTML = '<span class="lg-legend-dot" style="background:' + e.base + '"></span>' + e.name;
+      frag.appendChild(it);
+    }
+    gLegend.appendChild(frag);
 
     gClose.addEventListener("click", closeGardenDialog);
     gMask.addEventListener("click", function (e) { if (e.target === gMask) { closeGardenDialog(); } });
+    gAiBtn.addEventListener("click", runGardenAI);
+    gAiInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); runGardenAI(); } });
     document.addEventListener("keydown", function (e) {
       if (gMask.hidden) { return; }
+      /* 详情弹窗开着时，键盘交给详情处理 */
+      if (dMask && !dMask.hidden) { return; }
       if (e.key === "Escape") { e.preventDefault(); closeGardenDialog(); return; }
-      if (e.key === "Tab") { e.preventDefault(); gClose.focus(); }
+      if (e.key === "Tab") { trapTab(e, focusables(gMask)); }
     });
+  }
+
+  /* AI 试玩：输入一句话 → 判情绪 → 预览对应的花，不写任何存储 */
+  function runGardenAI() {
+    if (!gAiInput) { return; }
+    var text = String(gAiInput.value || "").replace(/\s+/g, " ").trim();
+    if (!text) {
+      gAiOut.innerHTML = '<span class="lg-ai-think">先写一句话吧，空着的话 AI 也读不出情绪。</span>';
+      gAiInput.focus();
+      return;
+    }
+    gAiOut.innerHTML = '<span class="lg-ai-think">AI 正在读这句话 · · ·</span>';
+    window.setTimeout(function () {
+      if (!gAiOut || !gAiOut.isConnected) { return; }
+      var key = judgeEmotion(text);
+      var e = EMO_BY_KEY[key];
+      var conf = emoConfidence(text, key);
+      gAiOut.innerHTML =
+        '<div class="lg-ai-result">' +
+          '<span class="lg-ai-mini">' + miniFlowerSVG(key) + "</span>" +
+          "<span><b>AI 判断：" + e.name + "（约 " + conf + "%）</b><br>" +
+          '<span class="lg-ai-why">' + e.reason + "。会开出一朵" + e.name + "色的花——说完就放下，不留下这句话。</span></span>" +
+        "</div>";
+    }, 520);
+  }
+
+  /* 点花详情：新增一层弹窗，沿用预览页的信息结构；真实版不存正文，用一句诚实的话代替 */
+  function buildDetailDialog() {
+    dMask = document.createElement("div");
+    dMask.className = "lg-mask lg-detail-mask";
+    dMask.hidden = true;
+    dMask.innerHTML =
+      '<div class="lg-card lg-detail-card" role="dialog" aria-modal="true" aria-labelledby="lg-detail-title">' +
+        '<button class="lg-close" type="button" aria-label="关闭详情">×</button>' +
+        '<h3 class="lg-title" id="lg-detail-title"></h3>' +
+        '<div class="lg-detail-art"></div>' +
+        '<p class="lg-detail-reason"></p>' +
+        '<p class="lg-detail-quote"></p>' +
+        '<button class="lg-empty-btn lg-detail-del" id="lg-detail-del" type="button">从花房移除</button>' +
+      "</div>";
+    document.body.appendChild(dMask);
+    dClose = dMask.querySelector(".lg-close");
+    dTitle = dMask.querySelector("#lg-detail-title");
+    dArt = dMask.querySelector(".lg-detail-art");
+    dReason = dMask.querySelector(".lg-detail-reason");
+    dQuote = dMask.querySelector(".lg-detail-quote");
+    dDel = dMask.querySelector("#lg-detail-del");
+    dDel.addEventListener("click", onDetailDelete);
+    dClose.addEventListener("click", closeDetailDialog);
+    dMask.addEventListener("click", function (e) { if (e.target === dMask) { closeDetailDialog(); } });
+    document.addEventListener("keydown", function (e) {
+      if (!dMask || dMask.hidden) { return; }
+      if (e.key === "Escape") { e.preventDefault(); closeDetailDialog(); return; }
+      if (e.key === "Tab") { e.preventDefault(); dClose.focus(); }
+    });
+  }
+  /* 移除确认：沿用「倒空」的两段式——先亮起问一次，3 秒没再点就恢复 */
+  function resetDetailDel() {
+    dDelArmed = false;
+    if (dDelTimer) { window.clearTimeout(dDelTimer); dDelTimer = null; }
+    if (dDel) { dDel.classList.remove("is-confirm"); dDel.textContent = "从花房移除"; }
+  }
+  function removeFlower(index) {
+    var list = garden();
+    if (index < 0 || index >= list.length) { return; }
+    list.splice(index, 1);
+    saveGarden(list);
+    if (entry) { refresh(); }
+    else { paintGardenEntry(); if (gMask && !gMask.hidden) { paintGardenDialog(); } }
+  }
+  function onDetailDelete() {
+    if (!dDel) { return; }
+    if (!dDelArmed) {
+      dDelArmed = true;
+      dDel.classList.add("is-confirm");
+      dDel.textContent = "再点一次，移出花房";
+      if (dDelTimer) { window.clearTimeout(dDelTimer); }
+      dDelTimer = window.setTimeout(resetDetailDel, 3000);
+      return;
+    }
+    var idx = dIndex;
+    resetDetailDel();
+    /* 先删再关详情；原花卡可能已被重绘掉，焦点退到花房关闭键 */
+    dLastFocus = (gClose && gClose.isConnected) ? gClose : null;
+    removeFlower(idx);
+    closeDetailDialog();
+  }
+
+  function openDetail(f, index) {
+    if (!dMask) { buildDetailDialog(); }
+    var e = EMO_BY_KEY[f.emotion];
+    dIndex = (typeof index === "number") ? index : -1;
+    resetDetailDel();
+    dLastFocus = document.activeElement;
+    dTitle.textContent = f.name + " · " + (e ? e.name : "花");
+    dArt.innerHTML = plantFullSVG(f.emotion);
+    dReason.innerHTML = "<b>AI 判断：</b>" + (e ? e.reason : "读不出情绪，开成了一朵安静的花。") + "。";
+    dQuote.textContent = "那句话已经放下了，没有留下来。花替你记得它是什么情绪。";
+    dMask.hidden = false;
+    dSavedOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dClose.focus();
+  }
+  function closeDetailDialog() {
+    if (!dMask || dMask.hidden) { return; }
+    dMask.hidden = true;
+    document.body.style.overflow = dSavedOverflow;
+    if (dLastFocus && dLastFocus.isConnected && typeof dLastFocus.focus === "function") { dLastFocus.focus(); }
+  }
+
+  function buildPlantItem(f, index) {
+    var e = EMO_BY_KEY[f.emotion];
+    var btn = document.createElement("button");
+    btn.className = "lg-plant";
+    btn.type = "button";
+    btn.setAttribute("aria-label", "看看「" + f.name + "」这朵花");
+    btn.innerHTML =
+      '<span class="lg-plant-art">' + plantFullSVG(f.emotion) + "</span>" +
+      '<span class="lg-plant-name">' + esc(f.name) + "</span>" +
+      '<span class="lg-plant-meta">' +
+        (e ? '<span class="lg-plant-badge" style="background:' + e.base + '">' + e.name + "</span>" : "") +
+        " · " + esc(f.at) +
+      "</span>";
+    btn.addEventListener("click", function () { openDetail(f, index); });
+    return btn;
   }
 
   function paintGardenDialog() {
@@ -724,15 +1148,17 @@
     gList.textContent = "";
     if (!flowers.length) {
       gSub.textContent = "还没有收进来的花。";
+      gRoomCount.textContent = "";
       gList.hidden = true;
       gEmpty.hidden = false;
       return;
     }
-    gSub.textContent = "已经收进来 " + flowers.length + " 朵花。";
+    gSub.textContent = "已经收进来 " + flowers.length + " 朵花。点一朵，看看它背后的情绪。";
+    gRoomCount.textContent = "共 " + flowers.length + " 朵 · " + EMOTIONS.length + " 种花色";
     gEmpty.hidden = true;
     gList.hidden = false;
     for (var i = flowers.length - 1; i >= 0; i--) {
-      gList.appendChild(buildGardenItem(flowers[i]));
+      gList.appendChild(buildPlantItem(flowers[i], i));
     }
   }
 
@@ -740,6 +1166,8 @@
     if (!gMask) { buildGardenDialog(); }
     gLastFocus = (gEntry && gEntry.isConnected) ? gEntry : document.activeElement;
     paintGardenDialog();
+    if (gAiInput) { gAiInput.value = ""; }
+    if (gAiOut) { gAiOut.innerHTML = "还没开始。写一句话，看看它会开出什么颜色的花。"; }
     gMask.hidden = false;
     gSavedOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -775,7 +1203,11 @@
     momentLine: momentLine,
     garden: garden,
     nameBloom: nameBloom,
+    judgeEmotion: judgeEmotion,
+    readCardHTML: readCardHTML,
     openGarden: openGardenDialog,
+    EMOTIONS: EMOTIONS,
+    dominantEmotion: dominantEmotion,
     CAP: CAP,
     BUD: BUD,
     BLOOM: BLOOM,
